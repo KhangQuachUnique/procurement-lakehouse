@@ -5,6 +5,7 @@ from pathlib import Path
 
 from dagster import (
     AssetKey,
+    AssetMaterialization,
     Config,
     DagsterRunStatus,
     DefaultScheduleStatus,
@@ -85,6 +86,20 @@ def run_bid_opening_watcher(context, config: WatcherConfig):
                     kwargs["end"] = end
                 report = run_watch(context.resources.object_storage, **kwargs)
         context.add_output_metadata({"report": MetadataValue.json(report)})
+        for item in (report.get("check") or {}).get("days") or []:
+            day_str = item.get("day")
+            if day_str and item.get("status") == "checked":
+                context.log_event(
+                    AssetMaterialization(
+                        asset_key=AssetKey("bronze_bid_opening"),
+                        partition=str(day_str),
+                        metadata={
+                            "source": "bid_opening_watcher",
+                            "mode": mode,
+                            "status": str(item.get("status", "checked")),
+                        },
+                    )
+                )
         return report
     except DayCommitUncertainError as exc:
         raise Failure(

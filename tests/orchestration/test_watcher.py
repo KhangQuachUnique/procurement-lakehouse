@@ -125,3 +125,93 @@ def test_seed_runs_domain_reconciliation(state, monkeypatch):
         run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'seed'}}}},
     ).success
     run.assert_called_once_with(fs, mode='seed')
+
+
+def test_watcher_emits_asset_materialization_for_checked_days(state, monkeypatch):
+    run = Mock(
+        return_value={
+            'seed': {'seeded_days': 1},
+            'check': {
+                'days': [
+                    {'day': '2026-10-15', 'status': 'checked'},
+                    {'day': '2026-10-16', 'status': 'error', 'error': 'boom'},
+                ]
+            },
+        }
+    )
+    monkeypatch.setattr(watcher, 'run_watch', run)
+    result = watcher.bid_opening_watcher_job.execute_in_process(
+        resources={'object_storage': object()},
+        run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'both'}}}},
+    )
+    assert result.success
+    run.assert_called_once()
+    mats = [
+        e.event_specific_data.materialization
+        for e in result.all_events
+        if e.is_step_materialization
+    ]
+    assert len(mats) == 1
+    assert mats[0].asset_key.to_user_string() == 'bronze_bid_opening'
+    assert mats[0].partition == '2026-10-15'
+
+
+def test_selection_for_prefixes_bucket_from_commit_file_descriptor():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from procurement.watcher.service import selection_for
+
+    manifest = SimpleNamespace(
+        run_id='commit-1',
+        source_date=date(2026, 10, 31),
+        bronze_records=10,
+        files=[
+            SimpleNamespace(
+                table_name='bid_opening_detail',
+                bucket='procurement-lakehouse',
+                object_key='bronze/muasamcong/bid_opening_detail/source_date=2026-10-31/part.parquet',
+            ),
+            SimpleNamespace(
+                table_name='bid_opening_detail',
+                bucket='procurement-lakehouse',
+                object_key='procurement-lakehouse/bronze/muasamcong/already_prefixed.parquet',
+            ),
+        ],
+    )
+    selected = selection_for(object(), 'bid_opening', manifest)
+    assert selected.files == (
+        (
+            'bid_opening_detail',
+            'procurement-lakehouse/bronze/muasamcong/bid_opening_detail/source_date=2026-10-31/part.parquet',
+        ),
+        (
+            'bid_opening_detail',
+            'procurement-lakehouse/bronze/muasamcong/already_prefixed.parquet',
+        ),
+    )
+
+
+def test_snapshot_to_manifest_extracts_physical_run_id_from_object_key():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from procurement.watcher.service import _snapshot_to_manifest
+
+    view = SimpleNamespace(
+        partition=SimpleNamespace(identity=SimpleNamespace(source_date=date(2022, 9, 17))),
+        commit=SimpleNamespace(
+            id='232dd932-79a0-5fda-b62a-7a52265d5fa9',
+            attempt_id='591fb244-e0ab-5a51-a7b5-b463113526cf',
+            record_count=5,
+        ),
+        files=[
+            SimpleNamespace(
+                table_name='bid_opening_detail',
+                bucket='procurement-lakehouse',
+                object_key='bronze/muasamcong/bid_opening_detail/source_date=2022-09-17/run_id=0c90046bc5ea4801b23e526dad5b0715/part.parquet',
+            )
+        ],
+    )
+    manifest = _snapshot_to_manifest(view)
+    assert manifest.run_id == '0c90046bc5ea4801b23e526dad5b0715'

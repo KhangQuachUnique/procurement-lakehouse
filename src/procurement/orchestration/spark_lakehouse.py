@@ -936,7 +936,7 @@ def e2e_silver_sync_op(
     summary = run_spark_silver_all(
         resources=None,
         mode="incremental",
-        start_date=target_d,
+        start_date=None,
         end_date=target_d,
         force=bool(e2e_ctx.get("silver_force", False)),
         settings=cfg,

@@ -53,10 +53,25 @@ __all__ = [
 ]
 
 
+def _extract_run_id(view: Any) -> str:
+    """Resolve the physical Bronze run_id written inside Parquet records and S3 paths."""
+    files = getattr(view, "files", None) or ()
+    for f in files:
+        key = getattr(f, "object_key", None) or (f[1] if isinstance(f, tuple) else "")
+        for part in str(key).split("/"):
+            if part.startswith("run_id="):
+                val = part.split("=", 1)[1].strip()
+                if val:
+                    return val
+    commit = view.commit
+    attempt_id = getattr(commit, "attempt_id", None)
+    return str(attempt_id) if attempt_id is not None else str(commit.id)
+
+
 def _snapshot_to_manifest(view: Any) -> SimpleNamespace:
     commit = view.commit
     return SimpleNamespace(
-        run_id=str(commit.id),
+        run_id=_extract_run_id(view),
         source_date=view.partition.identity.source_date,
         bronze_records=commit.record_count,
         status=SimpleNamespace(value="success"),
@@ -104,15 +119,21 @@ def _pg_coverage_for_dates(identity: Any, dates: list[date]) -> dict[date, Cover
     }
 
 
+def _resolve_file_entry(file_spec: Any) -> tuple[str, str]:
+    """Normalize a CommitFileDescriptor or (table, path) tuple into a full filesystem path."""
+    if hasattr(file_spec, "table_name") and hasattr(file_spec, "object_key"):
+        key = str(file_spec.object_key).lstrip("/")
+        bucket = getattr(file_spec, "bucket", None)
+        if bucket and "://" not in key and not key.startswith(f"{bucket}/"):
+            key = f"{bucket}/{key}"
+        return (file_spec.table_name, key)
+    return (file_spec[0], file_spec[1])
+
+
 def selection_for(fs: Any, resource: str, manifest: Any) -> CommittedDay:
     """Build CommittedDay partition selection for given resource and manifest."""
     if hasattr(manifest, "files") and manifest.files is not None:
-        files = tuple(
-            (f.table_name, f.object_key)
-            if hasattr(f, "table_name") and hasattr(f, "object_key")
-            else (f[0], f[1])
-            for f in manifest.files
-        )
+        files = tuple(_resolve_file_entry(f) for f in manifest.files)
         run_id = getattr(manifest, "run_id", str(getattr(manifest, "id", "")))
         records = getattr(
             manifest, "bronze_records", getattr(manifest, "record_count", 0)
@@ -695,9 +716,9 @@ def run_watch(
             if mode == "status":
                 return store.status(start=start, end=end)
             report: dict[str, Any] = {}
-            if mode == "seed" or seed_before_check:
+            if mode in {"seed", "both"} or (mode == "check" and seed_before_check):
                 report["seed"] = seed(fs, store, start=start, end=end)
-            if mode == "check":
+            if mode in {"check", "both"}:
                 budget = request_budget or RequestBudget(
                     settings.BID_OPENING_MAX_INFLIGHT,
                     min_interval=settings.BID_OPENING_REQUEST_INTERVAL_SECONDS,
