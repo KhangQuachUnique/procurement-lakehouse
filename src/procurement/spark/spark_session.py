@@ -35,9 +35,23 @@ def build_spark_session(
         .config("spark.ui.enabled", "false")
     )
 
-    if settings.spark_driver_host and not local_unit_test:
-        os.environ.setdefault("SPARK_LOCAL_IP", settings.spark_driver_host)
-        builder = builder.config("spark.driver.host", settings.spark_driver_host)
+    is_cluster_mode = settings.spark_master.startswith("spark://")
+    if not local_unit_test:
+        if is_cluster_mode:
+            if settings.spark_driver_bind_address:
+                builder = builder.config("spark.driver.bindAddress", settings.spark_driver_bind_address)
+            elif settings.spark_driver_host:
+                os.environ.setdefault("SPARK_LOCAL_IP", settings.spark_driver_host)
+            if settings.spark_driver_host:
+                builder = builder.config("spark.driver.host", settings.spark_driver_host)
+            if settings.spark_driver_port:
+                builder = builder.config("spark.driver.port", str(settings.spark_driver_port))
+            if settings.spark_blockmanager_port:
+                builder = builder.config("spark.blockManager.port", str(settings.spark_blockmanager_port))
+        else:
+            builder = builder.config("spark.driver.bindAddress", "127.0.0.1").config(
+                "spark.driver.host", "127.0.0.1"
+            )
 
     if settings.spark_local_dir and not local_unit_test:
         os.makedirs(settings.spark_local_dir, exist_ok=True)

@@ -32,7 +32,9 @@ EMPTY_BRONZE_SCHEMA = T.StructType(
 def read_bronze_parquet(spark: SparkSession, s3a_uris: list[str]) -> DataFrame:
     """Read exact pinned Bronze Parquet files directly via S3A with column pruning."""
     if not s3a_uris:
-        return spark.createDataFrame([], schema=EMPTY_BRONZE_SCHEMA)
+        return spark.range(0).select(
+            *[F.lit(None).cast(f.dataType).alias(f.name) for f in EMPTY_BRONZE_SCHEMA.fields]
+        )
 
     raw_df = spark.read.parquet(*s3a_uris)
     available = set(raw_df.columns)

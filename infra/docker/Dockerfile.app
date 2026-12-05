@@ -26,10 +26,10 @@ RUN if [ "$INSTALL_SPARK" = "true" ]; then \
     fi
 RUN groupadd --gid 10001 procurement \
     && useradd --uid 10001 --gid procurement --create-home procurement \
-    && mkdir -p /var/lib/procurement/watch /var/lib/procurement/dagster /var/lib/procurement/pipelines /var/lib/procurement/locks \
-    && chown -R procurement:procurement /var/lib/procurement
+    && mkdir -p /var/lib/procurement/watch /var/lib/procurement/dagster /var/lib/procurement/pipelines /var/lib/procurement/locks /home/procurement/.ivy2 \
+    && chown -R procurement:procurement /var/lib/procurement /home/procurement/.ivy2
 WORKDIR /app
-RUN mkdir -p /app/data /app/.tmp && chown procurement:procurement /app/data /app/.tmp
+RUN mkdir -p /app/data /app/.tmp /app/artifacts && chown procurement:procurement /app/data /app/.tmp /app/artifacts
 COPY --from=builder /app/.venv /app/.venv
 COPY alembic.ini ./
 COPY migrations ./migrations

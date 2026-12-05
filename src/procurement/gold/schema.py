@@ -129,7 +129,10 @@ def _build_core_ddls() -> dict[str, str]:
             f"        'format-version'='2',\n"
             f"        'write.wap.enabled'='true',\n"
             f"        'write.format.default'='parquet',\n"
-            f"        'write.parquet.compression-codec'='zstd'\n"
+            f"        'write.parquet.compression-codec'='zstd',\n"
+            f"        'write.delete.mode'='merge-on-read',\n"
+            f"        'write.update.mode'='merge-on-read',\n"
+            f"        'write.merge.mode'='merge-on-read'\n"
             f"    )"
         )
     return ddls

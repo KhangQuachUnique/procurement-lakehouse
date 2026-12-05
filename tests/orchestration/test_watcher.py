@@ -81,7 +81,10 @@ def test_due_reader_excludes_today_even_when_explicit_end_includes_it(state):
 def test_job_rechecks_due_state_after_queueing(state, monkeypatch):
     run = Mock()
     monkeypatch.setattr(watcher, 'run_watch', run)
-    result = watcher.bid_opening_watch_job.execute_in_process(resources={'object_storage': object()})
+    result = watcher.bid_opening_watcher_job.execute_in_process(
+        resources={'object_storage': object()},
+        run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'check'}}}},
+    )
     assert result.success
     run.assert_not_called()
 
@@ -91,18 +94,24 @@ def test_check_reuses_domain_runner_without_full_seed(state, monkeypatch):
     run = Mock(return_value={'check': {'days': []}})
     monkeypatch.setattr(watcher, 'run_watch', run)
     fs = object()
-    result = watcher.bid_opening_watch_job.execute_in_process(resources={'object_storage': fs})
+    result = watcher.bid_opening_watcher_job.execute_in_process(
+        resources={'object_storage': fs},
+        run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'check'}}}},
+    )
     assert result.success
     run.assert_called_once_with(fs, mode='check', seed_before_check=False)
-    assert watcher.check_bid_opening.pool == 'muasamcong_ingestion'
+    assert watcher.run_bid_opening_watcher.pool == 'muasamcong_ingestion'
 
 
 def test_uncertain_commit_fails_without_retry(state, monkeypatch):
     add_due(state)
     run = Mock(side_effect=DayCommitUncertainError('unknown'))
     monkeypatch.setattr(watcher, 'run_watch', run)
-    result = watcher.bid_opening_watch_job.execute_in_process(
-        resources={'object_storage': object()}, raise_on_error=False)
+    result = watcher.bid_opening_watcher_job.execute_in_process(
+        resources={'object_storage': object()},
+        run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'check'}}}},
+        raise_on_error=False,
+    )
     assert not result.success
     assert run.call_count == 1
 
@@ -111,5 +120,8 @@ def test_seed_runs_domain_reconciliation(state, monkeypatch):
     run = Mock(return_value={'seed': {'seeded_days': 2}})
     monkeypatch.setattr(watcher, 'run_watch', run)
     fs = object()
-    assert watcher.bid_opening_seed_job.execute_in_process(resources={'object_storage': fs}).success
+    assert watcher.bid_opening_watcher_job.execute_in_process(
+        resources={'object_storage': fs},
+        run_config={'ops': {'run_bid_opening_watcher': {'config': {'mode': 'seed'}}}},
+    ).success
     run.assert_called_once_with(fs, mode='seed')
