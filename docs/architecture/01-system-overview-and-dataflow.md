@@ -33,7 +33,7 @@ flowchart TD
     end
 
     subgraph S4["4. Tầng Gold Two-Tier (Spark 4.0 + Iceberg WAP)"]
-        GOLD_CORE[("Tier 1: lake.gold_spark_core<br/>12 Bảng Atomic Core Entities<br/>(Incremental MERGE INTO)")]
+        GOLD_CORE[("Tier 1: lake.gold_spark_core<br/>10 Bảng Atomic Core Entities<br/>(Incremental MERGE INTO)")]
         GOLD_MART[("Tier 2: lake.gold_spark<br/>9 dim_* + 8 fact_*_daily<br/>(Partitioned by months(report_date))")]
         DQ_GATE["Gold Quality & Reconciliation Gate<br/>(0 NULL/dup PK · award == supplier VND)"]
         SILVER_ICEBERG -->|"start-snapshot-id delta / full"| GOLD_CORE
@@ -96,7 +96,7 @@ src/procurement/
 ├── quality/          # Hợp đồng kiểm tra chất lượng đầu vào Bronze
 ├── spark/            # Hạ tầng Spark 4.0 + Iceberg 1.10 dùng chung (session, WAP, maintenance)
 ├── silver/           # Tầng Silver Spark (21 bảng Iceberg + receipts + DQ gate)
-├── gold/             # Tầng Gold Spark Two-Tier (12 core + 17 marts + watermarks + DQ gate)
+├── gold/             # Tầng Gold Spark Two-Tier (10 core + 17 marts + watermarks + DQ gate)
 ├── orchestration/    # Dagster jobs, schedules & sensors
 ├── metadata/         # PostgreSQL partition metadata service
 ├── storage/          # S3 / object storage helpers
@@ -109,5 +109,5 @@ src/procurement/
 ## 4. Nguyên Tắc Kiến Trúc Cốt Lõi
 
 1. **Write-Audit-Publish (WAP) tuyệt đối:** Cả Silver và Gold đều ghi vào Iceberg branch tạm, kiểm tra chất lượng xong mới `fast_forward` vào `main`. Nếu lỗi, branch tạm bị `abort` nên bảng production không bao giờ bị nửa chừng hay hỏng dữ liệu.
-2. **Two-Tier Gold & Incremental Snapshot Tracking:** Tầng Core lưu 12 thực thể nguyên tử có khóa merge (`CORE_MERGE_KEYS`), cho phép `gold run` hàng ngày chỉ đọc delta từ `start-snapshot-id` của Silver và `MERGE INTO` thay vì tính lại toàn bộ 5 năm.
+2. **Two-Tier Gold & Incremental Snapshot Tracking:** Tầng Core lưu 10 thực thể nguyên tử có khóa merge (`CORE_MERGE_KEYS`), cho phép `gold run` hàng ngày chỉ đọc delta từ `start-snapshot-id` của Silver và `MERGE INTO` thay vì tính lại toàn bộ 5 năm.
 3. **Pure-JVM Execution trên K3s:** Toàn bộ transform Silver/Gold chạy thuần Spark SQL / JVM (không dùng Python UDF/RDD trên worker), nên miễn nhiễm khác biệt phiên bản Python giữa host và K3s pod.

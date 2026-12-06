@@ -27,7 +27,7 @@ from dagster import (
 from pydantic import Field
 
 # ============================================================================
-# ASSET LINEAGE SPECIFICATIONS (21 Silver + 12 Gold Core + 17 Gold Marts = 50)
+# ASSET LINEAGE SPECIFICATIONS (21 Silver + 10 Gold Core + 17 Gold Marts = 48)
 # ============================================================================
 
 SILVER_RESOURCE_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -95,7 +95,7 @@ SILVER_DQ_UPSTREAM_DEPS: tuple[str, ...] = (
     "silver_contract_revision",
 )
 
-# Tier 1 Gold Core (12 tables in lake.gold_spark_core) -> accurate Silver lineage
+# Tier 1 Gold Core (10 tables in lake.gold_spark_core) -> accurate Silver lineage
 GOLD_CORE_TABLE_DEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "dim_package",
@@ -112,14 +112,6 @@ GOLD_CORE_TABLE_DEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "bridge_party_member",
         ("silver_award_contractor", "silver_opening_submission"),
-    ),
-    (
-        "bridge_award_recipient",
-        ("silver_result_revision", "silver_award_lot", "silver_award_contractor"),
-    ),
-    (
-        "bridge_savings_award",
-        ("silver_package_revision", "silver_result_revision", "silver_award_lot"),
     ),
     (
         "fact_procurement_demand",
@@ -166,7 +158,7 @@ GOLD_MART_TABLE_DEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dim_sector", ("gold_core_dim_package",)),
     ("dim_value_band", ("gold_core_dim_package",)),
     ("dim_geography", ("gold_core_bridge_location",)),
-    ("dim_party", ("gold_core_bridge_party_member", "gold_core_bridge_award_recipient")),
+    ("dim_party", ("gold_core_bridge_party_member", "gold_core_fact_award")),
     (
         "dim_procurement_method",
         ("gold_core_dim_package", "gold_core_fact_tender_notice"),
@@ -200,11 +192,7 @@ GOLD_MART_TABLE_DEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "fact_savings_daily",
-        (
-            "gold_core_fact_savings",
-            "gold_core_bridge_savings_award",
-            "gold_core_dim_package",
-        ),
+        ("gold_core_fact_savings", "gold_core_dim_package"),
     ),
     (
         "fact_duration_daily",
@@ -212,11 +200,7 @@ GOLD_MART_TABLE_DEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "fact_supplier_daily",
-        (
-            "gold_core_fact_award",
-            "gold_core_bridge_award_recipient",
-            "gold_core_bridge_party_member",
-        ),
+        ("gold_core_fact_award", "gold_core_bridge_party_member"),
     ),
     (
         "fact_status_daily",
@@ -560,7 +544,7 @@ def spark_silver_dq_summary(
 
 
 # ============================================================================
-# GOLD TWO-TIER MULTI-ASSET (12 Gold Core + 17 Gold Marts = 29 tables)
+# GOLD TWO-TIER MULTI-ASSET (10 Gold Core + 17 Gold Marts = 27 tables)
 # ============================================================================
 
 
@@ -574,7 +558,7 @@ def spark_gold_two_tier(
     context: AssetExecutionContext,
     config: SparkGoldConfig,
 ):
-    """Run Two-Tier Spark Gold (12 Core + 17 Marts) and emit reconciliation gate check."""
+    """Run Two-Tier Spark Gold (10 Core + 17 Marts) and emit reconciliation gate check."""
     from procurement.common.dates import VIETNAM_TZ
     from procurement.gold.runner import run_spark_gold_incremental, run_spark_gold_rebuild
     from procurement.spark.config import SparkSilverSettings

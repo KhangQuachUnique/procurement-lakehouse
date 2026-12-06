@@ -6,7 +6,7 @@ Hệ thống cung cấp 3 CLI chính thức được cài sẵn trong `.venv/bin
 | :--- | :--- | :--- |
 | `ingest` | `src/procurement/cli/ingest.py` | Tầng **Bronze** (cào API Mua Sắm Công → Parquet trên S3 + commit Postgres) |
 | `silver` | `src/procurement/silver/cli.py` | Tầng **Silver** (Spark 4.0 + Iceberg WAP → 21 bảng `lake.silver_spark`) |
-| `gold` | `src/procurement/gold/cli.py` | Tầng **Gold** (Spark 4.0 Two-Tier WAP → 12 bảng Core + 17 bảng Mart `lake.gold_spark`) |
+| `gold` | `src/procurement/gold/cli.py` | Tầng **Gold** (Spark 4.0 Two-Tier WAP → 10 bảng Core + 17 bảng Mart `lake.gold_spark`) |
 
 ---
 

@@ -22,7 +22,7 @@
   * **Bronze (`src/procurement/bronze/`, `ingestion/`):** Thu thập dữ liệu thô từ Cổng Mua Sắm Công (`khlcnt`, `project`, `notify_contractor`, `contractor_result`, `bid_opening`, `contract_performance`), ghi Parquet lên SeaweedFS S3 và quản lý commit/lineage trong PostgreSQL.
   * **Silver (`src/procurement/silver/`):** **21 bảng quan hệ chuẩn hóa** (`lake.silver_spark.*`) xử lý phân tán bằng **Apache Spark 4.0**, hỗ trợ cả incremental theo receipt và backfill nhiều năm.
   * **Gold (`src/procurement/gold/`):** Kiến trúc **Two-Tier Gold**:
-    * **Tier 1 (`lake.gold_spark_core.*`):** 12 bảng atomic core entities hỗ trợ `MERGE INTO` tăng trưởng theo Iceberg `start-snapshot-id`.
+    * **Tier 1 (`lake.gold_spark_core.*`):** 10 bảng atomic core entities hỗ trợ `MERGE INTO` tăng trưởng theo Iceberg `start-snapshot-id`.
     * **Tier 2 (`lake.gold_spark.*`):** **17 bảng public Star Schema** (9 `dim_*` + 8 `fact_*_daily` phân vùng theo `months(report_date)`) phục vụ trực tiếp cho Power BI Dashboard 6 trang.
 * **Write-Audit-Publish (WAP) & Data Quality Gate:** Mọi đợt ghi Silver/Gold đều stage trên Iceberg WAP branch riêng, chạy kiểm tra chất lượng (0 NULL/dup PK, đối soát tổng giá trị trúng thầu `fact_award_daily == fact_supplier_daily` lệch `0.000000 VND`) trước khi `fast_forward` vào `main`.
 * **Chạy linh hoạt từ 1 máy đến nhiều máy (K3s LAN / Tailscale):** Hỗ trợ `local[4]` cho phát triển cục bộ và mở rộng đa máy (Linux + Windows WSL2) qua cụm K3s `DaemonSet` (LAN Wi-Fi hoặc Tailscale VPN).
@@ -42,7 +42,7 @@ flowchart LR
     end
 
     subgraph GoldCore["Tầng 3a: Gold Tier 1 Core"]
-        G1["lake.gold_spark_core<br/>12 bảng atomic entities<br/>(Incremental MERGE INTO)"]
+        G1["lake.gold_spark_core<br/>10 bảng atomic entities<br/>(Incremental MERGE INTO)"]
     end
 
     subgraph GoldMart["Tầng 3b: Gold Tier 2 Marts"]

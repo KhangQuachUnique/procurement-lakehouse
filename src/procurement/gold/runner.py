@@ -365,11 +365,9 @@ def run_spark_gold_rebuild(
             _pin_disk(awd["dim_party"], "core_dim_party")
             _stage_and_rebind_core("fact_award", awd["fact_award"])
             _stage_and_rebind_core("bridge_party_member", awd["bridge_party_member"])
-            _stage_and_rebind_core("bridge_award_recipient", awd["bridge_award_recipient"])
 
             sav = build_savings(active_spark, build_cfg)
             _stage_and_rebind_core("fact_savings", sav["fact_savings"])
-            _stage_and_rebind_core("bridge_savings_award", sav["bridge_savings_award"])
 
             dur = build_duration(active_spark, build_cfg)
             _stage_and_rebind_core("fact_selection_round", dur["fact_selection_round"])
@@ -915,8 +913,6 @@ def run_spark_gold_incremental(
             "dim_scope": biz["dim_scope"],
             "bridge_location": dem["bridge_location"],
             "bridge_party_member": awd["bridge_party_member"],
-            "bridge_award_recipient": awd["bridge_award_recipient"],
-            "bridge_savings_award": sav["bridge_savings_award"],
             "fact_procurement_demand": dem["fact_procurement_demand"],
             "fact_tender_notice": not_out["fact_tender_notice"],
             "fact_award": awd["fact_award"],
@@ -933,7 +929,7 @@ def run_spark_gold_incremental(
             delta_core=delta_core,
         )
 
-        # Ensure Merge-on-Read on all 12 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
+        # Ensure Merge-on-Read on all 10 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
         core_names = list(delta_core.keys())
         _ensure_core_mor_properties(
             active_spark,

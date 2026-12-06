@@ -286,14 +286,7 @@ def test_phase3a_demand_notice_award_end_to_end(spark) -> None:
     assert awds["AWARD:rev_r2:PKG"]["award_amount"] is None
 
     # 4. Bridges & dim_party checks
-    recips = {
-        (r["award_business_key"], r["party_key"]): r
-        for r in awd_out["bridge_award_recipient"].collect()
-    }
-    assert recips[("AWARD:rev_r1:LOT:lot_1", "PARTY:VN01")]["allocation_state"] == "verified_amount"
-    assert recips[("AWARD:rev_r1:LOT:lot_1", "PARTY:VN01")]["attributed_amount"] == Decimal("950000000.000000")
-    assert recips[("AWARD:rev_r1:LOT:lot_2", "PARTY:VN02")]["allocation_state"] == "unallocated"
-    assert recips[("AWARD:rev_r1:LOT:lot_2", "PARTY:VN02")]["attributed_amount"] is None
+    assert "bridge_award_recipient" not in awd_out
 
     members = {(r["party_key"], r["member_party_key"]) for r in awd_out["bridge_party_member"].collect()}
     assert ("CON:LD01", "PARTY:VN02") in members

@@ -1,4 +1,4 @@
-"""Unit tests for the 56-asset Bronze -> Silver -> Gold Core -> Gold Marts Dagster Lakehouse."""
+"""Unit tests for the 54-asset Bronze -> Silver -> Gold Core -> Gold Marts Dagster Lakehouse."""
 
 from collections import Counter
 from unittest.mock import Mock
@@ -42,11 +42,11 @@ def test_definitions_asset_graph_counts_and_two_tier_lineage():
     keys = {k.to_user_string() for k in ag.materializable_asset_keys}
     groups = Counter(ag.get(k).group_name for k in ag.materializable_asset_keys)
 
-    assert len(keys) == 56
+    assert len(keys) == 54
     assert dict(groups) == {
         "bronze": 6,
         "silver_spark": 21,
-        "gold_spark_core": 12,
+        "gold_spark_core": 10,
         "gold_spark": 17,
     }
     assert {j.name for j in defs.jobs} == {
@@ -82,7 +82,7 @@ def test_definitions_asset_graph_counts_and_two_tier_lineage():
             f"gold_{mart_name} has non-core parents: {parents}"
         )
 
-    # All 12 Gold Core tables depend strictly on silver_* tables
+    # All 10 Gold Core tables depend strictly on silver_* tables
     for core_name, _ in GOLD_CORE_TABLE_DEPS:
         parents = {p.to_user_string() for p in ag.get(AssetKey(f"gold_core_{core_name}")).parent_keys}
         assert parents
@@ -200,7 +200,7 @@ def test_gold_two_tier_reconciliation_gate_accepts_published_and_noop(monkeypatc
     assert result.success
 
     mat_events = result.get_asset_materialization_events()
-    assert len(mat_events) == 12 + 17
+    assert len(mat_events) == 10 + 17
     award_event = next(
         e for e in mat_events if e.asset_key.to_user_string() == "gold_fact_award_daily"
     )
@@ -293,7 +293,7 @@ def test_lakehouse_daily_e2e_job_chains_bronze_silver_gold(monkeypatch):
         for e in result.all_events
         if e.is_step_materialization
     }
-    assert len(mat_keys) == 56
+    assert len(mat_keys) == 54
 
     check_evals = [
         e.event_specific_data

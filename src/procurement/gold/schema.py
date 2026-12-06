@@ -26,9 +26,7 @@ CORE_MERGE_KEYS: dict[str, tuple[str, ...]] = {
     "dim_package": ("package_key",),
     "dim_scope": ("scope_key",),
     "bridge_location": ("location_set_key", "geography_key", "location_type"),
-    "bridge_award_recipient": ("award_business_key", "scope_key", "party_key"),
     "bridge_party_member": ("party_key", "member_party_key"),
-    "bridge_savings_award": ("comparison_scope_key", "award_business_key", "scope_key"),
 }
 
 CORE_TABLES: tuple[str, ...] = tuple(CORE_MERGE_KEYS.keys())

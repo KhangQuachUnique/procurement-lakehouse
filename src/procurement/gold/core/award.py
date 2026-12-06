@@ -1,4 +1,4 @@
-"""Tier 1 Atomic Fact: ``fact_award`` + ``dim_party`` + ``bridge_party_member`` + ``bridge_award_recipient``.
+"""Tier 1 Atomic Fact: ``fact_award`` + ``dim_party`` + ``bridge_party_member``.
 
 Includes the DQ fix mapping both ``'CANCELED'`` and ``'CANCELLED'`` cleanly to ``'cancelled'``
 and uses the native Spark 4.0 SQL UDF ``recover_award_amount(...)``.
@@ -383,48 +383,7 @@ def build_award(
     )
     bridge_party_member.createOrReplaceTempView("core_bridge_party_member")
 
-    # 7. bridge_award_recipient (single recipient = 100% verified; consortium/multi = unallocated)
-    bridge_award_recipient = spark.sql(
-        f"""
-        SELECT DISTINCT
-            '{rel_id}' AS release_id,
-            w.award_business_key,
-            w.scope_key,
-            CASE
-                WHEN COALESCE(NULLIF(TRIM(w.contractor_code), ''), NULLIF(TRIM(w.tax_code), '')) IS NOT NULL
-                THEN CONCAT('PARTY:', COALESCE(NULLIF(TRIM(w.contractor_code), ''), NULLIF(TRIM(w.tax_code), '')))
-                ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:', w.award_contractor_id)
-            END AS party_key,
-            CAST(ai.award_amount AS DECIMAL(38,6)) AS attributed_amount,
-            CAST(1.0 AS DECIMAL(10,4)) AS attribution_share,
-            'verified_amount' AS allocation_state
-        FROM _gtmp_award_contractor_winners w
-        JOIN _gtmp_recipient_summary rs ON w.award_business_key = rs.award_business_key
-        JOIN _gtmp_award_items_resolved ai ON w.award_business_key = ai.award_business_key
-        WHERE rs.winner_count = 1 AND NOT rs.has_consortium
-
-        UNION ALL
-
-        SELECT DISTINCT
-            '{rel_id}' AS release_id,
-            w.award_business_key,
-            w.scope_key,
-            CASE
-                WHEN COALESCE(NULLIF(TRIM(w.contractor_code), ''), NULLIF(TRIM(w.tax_code), '')) IS NOT NULL
-                THEN CONCAT('PARTY:', COALESCE(NULLIF(TRIM(w.contractor_code), ''), NULLIF(TRIM(w.tax_code), '')))
-                ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:', w.award_contractor_id)
-            END AS party_key,
-            CAST(NULL AS DECIMAL(38,6)) AS attributed_amount,
-            CAST(NULL AS DECIMAL(10,4)) AS attribution_share,
-            'unallocated' AS allocation_state
-        FROM _gtmp_award_contractor_winners w
-        JOIN _gtmp_recipient_summary rs ON w.award_business_key = rs.award_business_key
-        WHERE rs.has_consortium OR rs.winner_count > 1
-        """
-    )
-    bridge_award_recipient.createOrReplaceTempView("core_bridge_award_recipient")
-
-    # 8. fact_award
+    # 7. fact_award
     fact_award = spark.sql(
         f"""
         WITH unique_notice_round AS (
@@ -502,6 +461,5 @@ def build_award(
     return {
         "dim_party": dim_party,
         "bridge_party_member": bridge_party_member,
-        "bridge_award_recipient": bridge_award_recipient,
         "fact_award": fact_award,
     }
