@@ -158,7 +158,7 @@ spec:
               memory: "3Gi"
             limits:
               cpu: "6"
-              memory: "5Gi"
+              memory: "6Gi"
       volumes:
         - name: spark-scratch
           emptyDir: {}

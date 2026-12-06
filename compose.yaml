@@ -57,6 +57,8 @@ services:
     ports:
       - "${OBJECT_STORAGE_BIND_ADDRESS:-127.0.0.1}:${OBJECT_STORAGE_API_PORT:-8333}:8333"
       - "${ICEBERG_CATALOG_BIND_ADDRESS:-127.0.0.1}:${ICEBERG_CATALOG_PORT:-8181}:8181"
+      - "127.0.0.1:${OBJECT_STORAGE_ADMIN_PORT:-23646}:23646"
+      - "127.0.0.1:${OBJECT_STORAGE_FILER_PORT:-8888}:8888"
     volumes:
       - object-storage-data:/data
     ulimits:
@@ -110,20 +112,27 @@ services:
   dagster-code-location:
     <<: *dagster
     command: [dagster, api, grpc, --host, 0.0.0.0, --port, "4000", --module-name, procurement.orchestration.definitions]
+    ports:
+      - "${SPARK_LOCAL_IP:-127.0.0.1}:${SPARK_DRIVER_PORT:-39000}:${SPARK_DRIVER_PORT:-39000}"
+      - "${SPARK_LOCAL_IP:-127.0.0.1}:${SPARK_BLOCKMANAGER_PORT:-39001}:${SPARK_BLOCKMANAGER_PORT:-39001}"
     environment:
       <<: *dagster-env
       ORCHESTRATION_ENABLED: "true"
-      OBJECT_STORAGE_ENDPOINT: http://object-storage:8333
+      OBJECT_STORAGE_ENDPOINT: ${OBJECT_STORAGE_ENDPOINT:-http://object-storage:8333}
       OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-procurement-lakehouse}
       OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-procurement_admin}
       OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-change_this_to_a_long_random_password}
-      ICEBERG_CATALOG_URI: ${CONTAINER_ICEBERG_CATALOG_URI:-http://object-storage:8181}
+      ICEBERG_CATALOG_URI: ${ICEBERG_CATALOG_URI:-http://object-storage:8181}
       ICEBERG_WAREHOUSE: ${ICEBERG_WAREHOUSE:-s3://warehouse}
       SILVER_TARGET_NAMESPACE: ${SILVER_TARGET_NAMESPACE:-silver}
       GOLD_TARGET_NAMESPACE: ${GOLD_TARGET_NAMESPACE:-gold}
       SPARK_SILVER_NAMESPACE: ${SPARK_SILVER_NAMESPACE:-silver_spark}
       SPARK_K3S_MASTER: ${SPARK_K3S_MASTER:-}
-      SPARK_LOCAL_IP: ${SPARK_LOCAL_IP:-}
+      SPARK_DRIVER_HOST: ${SPARK_LOCAL_IP:-}
+      SPARK_LOCAL_IP: ${SPARK_DRIVER_BIND_ADDRESS:-0.0.0.0}
+      SPARK_DRIVER_BIND_ADDRESS: ${SPARK_DRIVER_BIND_ADDRESS:-0.0.0.0}
+      SPARK_DRIVER_PORT: ${SPARK_DRIVER_PORT:-39000}
+      SPARK_BLOCKMANAGER_PORT: ${SPARK_BLOCKMANAGER_PORT:-39001}
       MUASAMCONG_BASE_URL: ${MUASAMCONG_BASE_URL:-https://muasamcong.mof.gov.vn}
       MUASAMCONG_TOKEN: ${MUASAMCONG_TOKEN:-}
       MUASAMCONG_TIMEOUT_SECONDS: ${MUASAMCONG_TIMEOUT_SECONDS:-30}
@@ -141,12 +150,15 @@ services:
       BID_OPENING_WATCH_MAX_DAYS: ${BID_OPENING_WATCH_MAX_DAYS:-31}
       DAGSTER_BRONZE_START_DATE: ${DAGSTER_BRONZE_START_DATE:-2000-01-01}
       APP_DATABASE_URL: ${CONTAINER_APP_DATABASE_URL:-postgresql+psycopg://${APP_POSTGRES_USER:-procurement}:${APP_POSTGRES_PASSWORD:-password}@app-postgres:5432/${APP_POSTGRES_DB:-procurement}}
+    tmpfs:
+      - /app/artifacts:uid=10001,gid=10001
     volumes:
       - dagster-state:/var/lib/procurement/dagster
       - ./infra/dagster/dagster.yaml:/var/lib/procurement/dagster/dagster.yaml:ro
       - ingestion-state:/var/lib/procurement
       - watch-state:/var/lib/procurement/watch
       - reporting-data:/var/lib/procurement/gold/reporting
+      - spark-ivy-cache:/home/procurement/.ivy2
     depends_on:
       app-postgres:
         condition: service_healthy
@@ -240,3 +252,4 @@ volumes:
   reporting-data:
   dagster-state:
   spark-scratch:
+  spark-ivy-cache:

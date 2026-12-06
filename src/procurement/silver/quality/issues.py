@@ -61,12 +61,16 @@ def extract_dq_issues(
     Only rows with at least one triggered check appear in `silver_dq_issues`.
     """
     if not specs:
-        empty_issues = df.sparkSession.createDataFrame(
-            [],
-            schema=(
-                "issue_id STRING, resource STRING, table_name STRING, revision_id STRING, "
-                "source_date DATE, field_name STRING, issue_code STRING, severity STRING, raw_value STRING"
-            ),
+        empty_issues = df.sparkSession.range(0).select(
+            F.lit(None).cast("string").alias("issue_id"),
+            F.lit(None).cast("string").alias("resource"),
+            F.lit(None).cast("string").alias("table_name"),
+            F.lit(None).cast("string").alias("revision_id"),
+            F.lit(None).cast("date").alias("source_date"),
+            F.lit(None).cast("string").alias("field_name"),
+            F.lit(None).cast("string").alias("issue_code"),
+            F.lit(None).cast("string").alias("severity"),
+            F.lit(None).cast("string").alias("raw_value"),
         )
         return df.withColumn("dq_status", F.lit("VALID")), empty_issues
 

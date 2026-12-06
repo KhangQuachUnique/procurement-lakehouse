@@ -1,4 +1,4 @@
-"""Tier 1 Atomic Fact: ``fact_savings`` (grain = comparison_scope_key) + ``bridge_savings_award``.
+"""Tier 1 Atomic Fact: ``fact_savings`` (grain = comparison_scope_key).
 
 Includes the single-lot contract matching fix so contracts linked to single-lot awards
 (``%:LOT:%`` with ``lot_count = 1`` and ``scope_count = 1``) are properly attributed while
@@ -19,7 +19,7 @@ def build_savings(
     view_prefix: str = "silver_",
     comparison_rule_version: str = "v1",
 ) -> dict[str, DataFrame]:
-    """Compute ``core_fact_savings`` and ``core_bridge_savings_award``."""
+    """Compute ``core_fact_savings``."""
     contract_rev = f"{view_prefix}contract_revision"
     rel_id = config.release_id
     ev_start = config.event_start.isoformat()
@@ -281,21 +281,6 @@ def build_savings(
     )
     fact_savings.createOrReplaceTempView("core_fact_savings")
 
-    # 5. bridge_savings_award
-    bridge_savings_award = spark.sql(
-        f"""
-        SELECT
-            '{rel_id}' AS release_id,
-            CONCAT('CMP:', scope_key) AS comparison_scope_key,
-            award_business_key,
-            scope_key,
-            CAST(COALESCE(award_amount, 0) AS DECIMAL(38,6)) AS included_award_amount
-        FROM core_fact_award
-        """
-    )
-    bridge_savings_award.createOrReplaceTempView("core_bridge_savings_award")
-
     return {
         "fact_savings": fact_savings,
-        "bridge_savings_award": bridge_savings_award,
     }

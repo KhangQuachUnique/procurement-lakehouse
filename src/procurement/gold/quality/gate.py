@@ -25,6 +25,7 @@ def run_gold_quality_gate(
     catalog: str,
     namespace: str,
     branch_name: str | None = None,
+    staged_tables: set[str] | None = None,
 ) -> GoldGateResult:
     """Audit all 17 Gold tables on a WAP branch (or main) before publishing.
 
@@ -35,11 +36,16 @@ def run_gold_quality_gate(
     """
     result = GoldGateResult(passed=True)
     prev_branch = spark.conf.get("spark.wap.branch", None)
-    try:
-        if branch_name:
-            spark.conf.set("spark.wap.branch", branch_name)
 
+    def _set_branch_for(tbl_name: str) -> None:
+        if branch_name and (staged_tables is None or tbl_name in staged_tables):
+            spark.conf.set("spark.wap.branch", branch_name)
+        else:
+            spark.conf.unset("spark.wap.branch")
+
+    try:
         for tbl, pk in MART_PRIMARY_KEYS.items():
+            _set_branch_for(tbl)
             full_name = f"{catalog}.{namespace}.{tbl}"
             row = spark.sql(
                 f"""
@@ -65,9 +71,11 @@ def run_gold_quality_gate(
                 )
 
         # Cross-fact award amount reconciliation
+        _set_branch_for("fact_award_daily")
         awd_sum = spark.sql(
             f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_award_daily"
         ).first()[0]
+        _set_branch_for("fact_supplier_daily")
         sup_sum = spark.sql(
             f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_supplier_daily"
         ).first()[0]
@@ -81,6 +89,7 @@ def run_gold_quality_gate(
             )
 
         # dim_date bounds guard
+        _set_branch_for("dim_date")
         bad_dates = int(
             spark.sql(
                 f"SELECT COUNT(*) FROM {catalog}.{namespace}.dim_date "

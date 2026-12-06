@@ -82,6 +82,9 @@ class SparkSilverSettings(BaseModel):
     # Spark Runtime (in local[*] mode, driver heap is shared with all executor threads)
     spark_master: str = "local[6]"
     spark_driver_host: str | None = None
+    spark_driver_bind_address: str | None = None
+    spark_driver_port: int | None = None
+    spark_blockmanager_port: int | None = None
     spark_app_name: str = "procurement-silver-spark"
     spark_driver_memory: str = "4g"
     spark_executor_memory: str = "4g"
@@ -122,7 +125,7 @@ class SparkSilverSettings(BaseModel):
             raise ValueError("APP_DATABASE_URL must be set for Spark Silver control plane")
 
         resolved_master = spark_master or os.getenv("SPARK_MASTER", "local[6]")
-        driver_host = os.getenv("SPARK_LOCAL_IP") or None
+        driver_host = os.getenv("SPARK_DRIVER_HOST") or os.getenv("SPARK_LOCAL_IP") or None
         default_driver_mem = os.getenv("SPARK_DRIVER_MEMORY", "4g")
 
         if k3s:
@@ -141,6 +144,9 @@ class SparkSilverSettings(BaseModel):
         if master_host and not driver_host:
             driver_host = detect_lan_ip(master_host)
 
+        driver_port_raw = os.getenv("SPARK_DRIVER_PORT", "").strip()
+        bm_port_raw = os.getenv("SPARK_BLOCKMANAGER_PORT", "").strip()
+
         return cls(
             app_database_url=db_url,
             s3_endpoint=os.getenv("OBJECT_STORAGE_ENDPOINT", "http://127.0.0.1:8333"),
@@ -153,6 +159,9 @@ class SparkSilverSettings(BaseModel):
             iceberg_namespace=namespace or os.getenv("SPARK_SILVER_NAMESPACE", "silver_spark"),
             spark_master=resolved_master,
             spark_driver_host=driver_host,
+            spark_driver_bind_address=os.getenv("SPARK_DRIVER_BIND_ADDRESS") or None,
+            spark_driver_port=int(driver_port_raw) if driver_port_raw else None,
+            spark_blockmanager_port=int(bm_port_raw) if bm_port_raw else None,
             spark_driver_memory=spark_driver_memory or default_driver_mem,
             spark_executor_memory=os.getenv("SPARK_EXECUTOR_MEMORY", "4g"),
             spark_executor_cores=int(os.getenv("SPARK_EXECUTOR_CORES", "6")),

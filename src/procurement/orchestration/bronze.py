@@ -85,7 +85,7 @@ def build_bronze_asset(definition):
         checks.append(AssetCheckSpec("quality_contract", asset=name, blocking=True))
 
     def _create_asset_fn(cfg_cls):
-        asset_group = "bronze_pilot" if resource_name == "contract_performance" else "bronze"
+        asset_group = "bronze"
 
         @asset(
             name=name,
@@ -96,6 +96,7 @@ def build_bronze_asset(definition):
             backfill_policy=BackfillPolicy.multi_run(max_partitions_per_run=1),
             retry_policy=RetryPolicy(max_retries=0),
             check_specs=checks,
+            kinds={"s3", "parquet"},
             description=f"Committed {definition.identity.resource} resource/day; immutable attempts",
         )
         def bronze_asset(context: AssetExecutionContext, config: cfg_cls):

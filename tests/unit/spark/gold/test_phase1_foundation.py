@@ -66,7 +66,7 @@ def test_mart_schema_contract_completeness() -> None:
 
 
 def test_core_schema_ddls_and_merge_keys() -> None:
-    assert len(CORE_TABLES) == 12
+    assert len(CORE_TABLES) == 10
     assert set(GOLD_CORE_DDLS.keys()) == set(CORE_MERGE_KEYS.keys())
     for table_name, ddl in GOLD_CORE_DDLS.items():
         assert "USING iceberg" in ddl

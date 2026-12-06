@@ -11,8 +11,8 @@ from procurement.ingestion.engine.metadata import calculate_content_hash
 
 
 def namespace() -> str:
-    """Namespace hash derived from current object storage endpoint and bucket."""
-    return calculate_content_hash([settings.OBJECT_STORAGE_ENDPOINT, settings.OBJECT_STORAGE_BUCKET])
+    """Namespace hash derived from logical object storage bucket (endpoint-agnostic)."""
+    return calculate_content_hash([settings.OBJECT_STORAGE_BUCKET])
 
 
 class WatchStore:

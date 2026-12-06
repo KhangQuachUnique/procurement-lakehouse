@@ -40,6 +40,27 @@ from procurement.spark.iceberg_writer import (
 )
 
 
+def _ensure_core_mor_properties(
+    spark: SparkSession,
+    *,
+    catalog: str,
+    core_namespace: str,
+    table_names: list[str] | tuple[str, ...],
+) -> None:
+    """Idempotently enforce Merge-on-Read table properties on Gold Core Iceberg tables."""
+    for table_name in table_names:
+        full_name = f"{catalog}.{core_namespace}.{table_name}"
+        spark.sql(
+            f"""
+            ALTER TABLE {full_name} SET TBLPROPERTIES (
+                'write.delete.mode' = 'merge-on-read',
+                'write.update.mode' = 'merge-on-read',
+                'write.merge.mode' = 'merge-on-read'
+            )
+            """
+        )
+
+
 def _ensure_gold_namespace_and_tables(
     spark: SparkSession,
     *,
@@ -49,9 +70,135 @@ def _ensure_gold_namespace_and_tables(
 ) -> None:
     """Create Iceberg namespace and tables using complete Gold DDL templates."""
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{namespace}")
+    core_created: list[str] = []
     for table_name, ddl_template in full_ddls.items():
         full_name = f"{catalog}.{namespace}.{table_name}"
         spark.sql(ddl_template.format(full_name=full_name))
+        if table_name in CORE_MERGE_KEYS:
+            core_created.append(table_name)
+    if core_created:
+        _ensure_core_mor_properties(
+            spark, catalog=catalog, core_namespace=namespace, table_names=core_created
+        )
+
+
+_STATIC_GOLD_DIMS: frozenset[str] = frozenset(
+    {
+        "dim_sector",
+        "dim_currency",
+        "dim_value_band",
+        "dim_geography",
+        "dim_duration_metric",
+        "dim_progress_status",
+    }
+)
+
+_MONTHLY_PARTITIONED_FACTS: frozenset[str] = frozenset(
+    {
+        "fact_demand_daily",
+        "fact_notice_daily",
+        "fact_award_daily",
+        "fact_savings_daily",
+        "fact_duration_daily",
+        "fact_supplier_daily",
+        "fact_bidding_competition_daily",
+    }
+)
+
+_CORE_FACT_DATE_COLS: dict[str, tuple[str, ...]] = {
+    "fact_procurement_demand": ("package_published_date_key",),
+    "fact_tender_notice": ("published_date_key",),
+    "fact_award": ("award_published_date_key",),
+    "fact_savings": ("comparison_date_key",),
+    "fact_bidding_competition": ("report_date",),
+    "fact_selection_round": (
+        "first_notice_date_key",
+        "close_date_key",
+        "first_award_published_date_key",
+        "complete_award_published_date_key",
+        "actual_open_date_key",
+        "contract_complete_date_key",
+    ),
+}
+
+
+def _collect_affected_mart_months(
+    spark: SparkSession,
+    *,
+    catalog: str,
+    core_namespace: str,
+    delta_core: dict[str, DataFrame],
+) -> tuple[list[date], bool]:
+    """Collect distinct affected month starts (and whether NULL date is affected) from delta_core + pre-merge keys."""
+    month_dfs: list[DataFrame] = []
+    for core_tbl, date_cols in _CORE_FACT_DATE_COLS.items():
+        delta_df = delta_core.get(core_tbl)
+        if delta_df is None:
+            continue
+        merge_keys = CORE_MERGE_KEYS[core_tbl]
+        existing_df = spark.read.table(f"{catalog}.{core_namespace}.{core_tbl}")
+        prev_matched = existing_df.join(
+            F.broadcast(delta_df.select(*merge_keys).distinct()),
+            on=list(merge_keys),
+            how="left_semi",
+        )
+        for col_name in date_cols:
+            if col_name in delta_df.columns:
+                month_dfs.append(
+                    delta_df.select(F.trunc(F.col(col_name), "month").alias("ym"))
+                )
+            if col_name in prev_matched.columns:
+                month_dfs.append(
+                    prev_matched.select(F.trunc(F.col(col_name), "month").alias("ym"))
+                )
+
+    if not month_dfs:
+        return [], False
+
+    unioned = month_dfs[0]
+    for nxt in month_dfs[1:]:
+        unioned = unioned.unionByName(nxt)
+    rows = unioned.distinct().collect()
+    months: list[date] = []
+    include_null = False
+    for row in rows:
+        ym = row["ym"]
+        if ym is None:
+            include_null = True
+        else:
+            months.append(ym)
+    return sorted(months), include_null
+
+
+def _stage_incremental_marts_wap(
+    spark: SparkSession,
+    *,
+    catalog: str,
+    namespace: str,
+    branch_name: str,
+    full_replace_dfs: dict[str, DataFrame],
+    partition_overwrite_dfs: dict[str, DataFrame],
+) -> None:
+    """Create WAP branch for staged Mart tables and write via overwrite or dynamic overwritePartitions."""
+    staged_names = [*full_replace_dfs.keys(), *partition_overwrite_dfs.keys()]
+    for table_name in staged_names:
+        full_name = f"{catalog}.{namespace}.{table_name}"
+        spark.sql(f"ALTER TABLE {full_name} CREATE OR REPLACE BRANCH `{branch_name}`")
+
+    prev_branch = spark.conf.get("spark.wap.branch", None)
+    try:
+        spark.conf.set("spark.wap.branch", branch_name)
+        for table_name, df in full_replace_dfs.items():
+            full_name = f"{catalog}.{namespace}.{table_name}"
+            df.writeTo(full_name).overwrite(F.lit(True))
+        for table_name, df in partition_overwrite_dfs.items():
+            full_name = f"{catalog}.{namespace}.{table_name}"
+            df.writeTo(full_name).overwritePartitions()
+    finally:
+        if prev_branch is not None:
+            spark.conf.set("spark.wap.branch", prev_branch)
+        else:
+            spark.conf.unset("spark.wap.branch")
 from procurement.silver.runner import _create_pg_engine
 from procurement.spark.spark_session import build_spark_session
 
@@ -218,11 +365,9 @@ def run_spark_gold_rebuild(
             _pin_disk(awd["dim_party"], "core_dim_party")
             _stage_and_rebind_core("fact_award", awd["fact_award"])
             _stage_and_rebind_core("bridge_party_member", awd["bridge_party_member"])
-            _stage_and_rebind_core("bridge_award_recipient", awd["bridge_award_recipient"])
 
             sav = build_savings(active_spark, build_cfg)
             _stage_and_rebind_core("fact_savings", sav["fact_savings"])
-            _stage_and_rebind_core("bridge_savings_award", sav["bridge_savings_award"])
 
             dur = build_duration(active_spark, build_cfg)
             _stage_and_rebind_core("fact_selection_round", dur["fact_selection_round"])
@@ -370,11 +515,32 @@ def _filter_silver_views_to_affected(
     silver_namespace: str,
     snapshot_ids: dict[str, int | None],
     deltas: dict[str, DataFrame],
+    persisted: list[DataFrame] | None = None,
 ) -> int:
     """Register ``silver_*`` TempViews scoped strictly to entities touched by ``deltas``.
 
+    Materializes and truncates Catalyst lineage via ``localCheckpoint(eager=True)`` on the
+    key sets and each cascading ``silver_*`` view so downstream ``MERGE INTO`` queries never
+    re-expand nested ``IN (SELECT ...)`` subqueries into the driver heap.
+
     Returns the count of distinct affected business keys (0 means deltas were empty).
     """
+    def _cache_small_key_view(df: DataFrame, view_name: str) -> DataFrame:
+        cached = df.persist(StorageLevel.MEMORY_AND_DISK)
+        F.broadcast(cached).createOrReplaceTempView(view_name)
+        if persisted is not None:
+            persisted.append(cached)
+        return cached
+
+    def _checkpoint_hub(df: DataFrame, view_name: str) -> DataFrame:
+        if spark.sparkContext.getCheckpointDir():
+            cp = df.checkpoint(eager=True)
+        else:
+            cp = df.localCheckpoint(eager=True)
+            if persisted is not None:
+                persisted.append(cp)
+        cp.createOrReplaceTempView(view_name)
+        return cp
     pkg_ids: list[DataFrame] = []
     pkg_nos: list[DataFrame] = []
     notify_nos: list[DataFrame] = []
@@ -443,28 +609,35 @@ def _filter_silver_views_to_affected(
         snapshot_ids=snapshot_ids,
     )
 
-    # Register key sets as TempViews for semi-join filtering
-    empty_str = spark.createDataFrame([], "k STRING")
-    (u_pkg_ids or empty_str).createOrReplaceTempView("_inc_pkg_ids")
-    (u_pkg_nos or empty_str).createOrReplaceTempView("_inc_pkg_nos")
-    (u_notify or empty_str).createOrReplaceTempView("_inc_notify_nos")
-    (u_plans or empty_str).createOrReplaceTempView("_inc_plan_ids")
-    (u_contracts or empty_str).createOrReplaceTempView("_inc_contract_codes")
+    # Register tiny key sets as broadcast-cached TempViews (no S3A checkpoint I/O needed)
+    empty_str = spark.range(0).select(F.lit(None).cast("string").alias("k"))
+    _cache_small_key_view(u_pkg_ids or empty_str, "_inc_pkg_ids")
+    _cache_small_key_view(u_pkg_nos or empty_str, "_inc_pkg_nos")
+    _cache_small_key_view(u_notify or empty_str, "_inc_notify_nos")
+    _cache_small_key_view(u_plans or empty_str, "_inc_plan_ids")
+    _cache_small_key_view(u_contracts or empty_str, "_inc_contract_codes")
 
-    # Expand 1 hop so related notices/results/packages/contracts in the same procurement chain are included
+    # Expand 1 hop so related notices/results/packages/contracts in the same procurement chain are included.
+    # Checkpoint ONLY the 4 fan-out hub views (package, notice, result, contract) to break nested lineage
+    # while keeping leaf views lightweight (avoids 13 unnecessary S3A checkpoint round-trips).
+    _checkpoint_hub(
+        spark.sql(
+            """
+            SELECT *
+            FROM _full_silver_package_revision
+            WHERE entity_id IN (SELECT k FROM _inc_pkg_ids)
+               OR source_id IN (SELECT k FROM _inc_pkg_ids)
+               OR package_no IN (SELECT k FROM _inc_pkg_nos)
+               OR plan_id IN (SELECT k FROM _inc_plan_ids)
+            """
+        ),
+        "silver_package_revision",
+    )
+
     spark.sql(
         """
-        SELECT * FROM _full_silver_package_revision
-        WHERE entity_id IN (SELECT k FROM _inc_pkg_ids)
-           OR source_id IN (SELECT k FROM _inc_pkg_ids)
-           OR package_no IN (SELECT k FROM _inc_pkg_nos)
-           OR plan_id IN (SELECT k FROM _inc_plan_ids)
-        """
-    ).createOrReplaceTempView("silver_package_revision")
-
-    spark.sql(
-        """
-        SELECT * FROM _full_silver_plan_revision
+        SELECT *
+        FROM _full_silver_plan_revision
         WHERE entity_id IN (SELECT k FROM _inc_plan_ids)
            OR source_id IN (SELECT k FROM _inc_plan_ids)
            OR entity_id IN (SELECT plan_id FROM silver_package_revision WHERE plan_id IS NOT NULL)
@@ -474,31 +647,38 @@ def _filter_silver_views_to_affected(
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_package_location
-        WHERE revision_id IN (SELECT revision_id FROM silver_package_revision)
+        SELECT l.*
+        FROM _full_silver_package_location l
+        LEFT SEMI JOIN silver_package_revision p ON l.revision_id = p.revision_id
         """
     ).createOrReplaceTempView("silver_package_location")
 
-    spark.sql(
-        """
-        SELECT * FROM _full_silver_notice_revision
-        WHERE notify_no IN (SELECT k FROM _inc_notify_nos)
-           OR package_id IN (SELECT k FROM _inc_pkg_ids)
-           OR package_no IN (SELECT k FROM _inc_pkg_nos)
-           OR package_no IN (SELECT package_no FROM silver_package_revision WHERE package_no IS NOT NULL)
-        """
-    ).createOrReplaceTempView("silver_notice_revision")
+    _checkpoint_hub(
+        spark.sql(
+            """
+            SELECT *
+            FROM _full_silver_notice_revision
+            WHERE notify_no IN (SELECT k FROM _inc_notify_nos)
+               OR package_id IN (SELECT k FROM _inc_pkg_ids)
+               OR package_no IN (SELECT k FROM _inc_pkg_nos)
+               OR package_no IN (SELECT package_no FROM silver_package_revision WHERE package_no IS NOT NULL)
+            """
+        ),
+        "silver_notice_revision",
+    )
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_notice_location
-        WHERE revision_id IN (SELECT revision_id FROM silver_notice_revision)
+        SELECT l.*
+        FROM _full_silver_notice_location l
+        LEFT SEMI JOIN silver_notice_revision n ON l.revision_id = n.revision_id
         """
     ).createOrReplaceTempView("silver_notice_location")
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_opening_revision
+        SELECT *
+        FROM _full_silver_opening_revision
         WHERE notify_no IN (SELECT k FROM _inc_notify_nos)
            OR notify_no IN (SELECT notify_no FROM silver_notice_revision WHERE notify_no IS NOT NULL)
            OR package_id IN (SELECT k FROM _inc_pkg_ids)
@@ -508,50 +688,62 @@ def _filter_silver_views_to_affected(
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_opening_submission
-        WHERE revision_id IN (SELECT revision_id FROM silver_opening_revision)
+        SELECT s.*
+        FROM _full_silver_opening_submission s
+        LEFT SEMI JOIN silver_opening_revision o ON s.revision_id = o.revision_id
         """
     ).createOrReplaceTempView("silver_opening_submission")
 
-    spark.sql(
-        """
-        SELECT * FROM _full_silver_result_revision
-        WHERE notify_no IN (SELECT k FROM _inc_notify_nos)
-           OR notify_no IN (SELECT notify_no FROM silver_notice_revision WHERE notify_no IS NOT NULL)
-           OR bid_id IN (SELECT k FROM _inc_pkg_ids)
-           OR package_no IN (SELECT k FROM _inc_pkg_nos)
-           OR package_no IN (SELECT package_no FROM silver_package_revision WHERE package_no IS NOT NULL)
-        """
-    ).createOrReplaceTempView("silver_result_revision")
+    _checkpoint_hub(
+        spark.sql(
+            """
+            SELECT *
+            FROM _full_silver_result_revision
+            WHERE notify_no IN (SELECT k FROM _inc_notify_nos)
+               OR notify_no IN (SELECT notify_no FROM silver_notice_revision WHERE notify_no IS NOT NULL)
+               OR bid_id IN (SELECT k FROM _inc_pkg_ids)
+               OR package_no IN (SELECT k FROM _inc_pkg_nos)
+               OR package_no IN (SELECT package_no FROM silver_package_revision WHERE package_no IS NOT NULL)
+            """
+        ),
+        "silver_result_revision",
+    )
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_award_lot
-        WHERE revision_id IN (SELECT revision_id FROM silver_result_revision)
+        SELECT l.*
+        FROM _full_silver_award_lot l
+        LEFT SEMI JOIN silver_result_revision r ON l.revision_id = r.revision_id
         """
     ).createOrReplaceTempView("silver_award_lot")
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_award_contractor
-        WHERE revision_id IN (SELECT revision_id FROM silver_result_revision)
+        SELECT c.*
+        FROM _full_silver_award_contractor c
+        LEFT SEMI JOIN silver_result_revision r ON c.revision_id = r.revision_id
         """
     ).createOrReplaceTempView("silver_award_contractor")
 
-    spark.sql(
-        """
-        SELECT * FROM _full_silver_contract_revision
-        WHERE contract_code IN (SELECT k FROM _inc_contract_codes)
-           OR notice_no IN (SELECT k FROM _inc_notify_nos)
-           OR notice_no IN (SELECT notify_no FROM silver_result_revision WHERE notify_no IS NOT NULL)
-           OR result_source_id IN (SELECT result_id FROM silver_result_revision WHERE result_id IS NOT NULL)
-           OR result_source_id IN (SELECT bid_id FROM silver_result_revision WHERE bid_id IS NOT NULL)
-        """
-    ).createOrReplaceTempView("silver_contract_revision")
+    _checkpoint_hub(
+        spark.sql(
+            """
+            SELECT *
+            FROM _full_silver_contract_revision
+            WHERE contract_code IN (SELECT k FROM _inc_contract_codes)
+               OR notice_no IN (SELECT k FROM _inc_notify_nos)
+               OR notice_no IN (SELECT notify_no FROM silver_result_revision WHERE notify_no IS NOT NULL)
+               OR result_source_id IN (SELECT result_id FROM silver_result_revision WHERE result_id IS NOT NULL)
+               OR result_source_id IN (SELECT bid_id FROM silver_result_revision WHERE bid_id IS NOT NULL)
+            """
+        ),
+        "silver_contract_revision",
+    )
 
     spark.sql(
         """
-        SELECT * FROM _full_silver_contract_performance_revision
+        SELECT *
+        FROM _full_silver_contract_performance_revision
         WHERE contract_code IN (SELECT k FROM _inc_contract_codes)
            OR contract_code IN (SELECT contract_code FROM silver_contract_revision WHERE contract_code IS NOT NULL)
         """
@@ -609,6 +801,13 @@ def run_spark_gold_incremental(
     active_spark = spark or build_spark_session(cfg)
     cat = cfg.iceberg_catalog_name
     prev_snaps: dict[str, int | None] = prev["silver_snapshots"]
+    persisted: list[DataFrame] = []
+
+    def _pin_inc(df: DataFrame, view_name: str) -> DataFrame:
+        p = df.persist(StorageLevel.DISK_ONLY)
+        p.createOrReplaceTempView(view_name)
+        persisted.append(p)
+        return p
 
     try:
         curr_snaps = read_silver_snapshot_ids(
@@ -627,6 +826,21 @@ def run_spark_gold_incremental(
                 "wall_s": round(time.perf_counter() - t_total, 2),
             }
 
+        run_id = f"gold_inc_{uuid.uuid4().hex[:10]}"
+        core_branch = f"wap_core_{run_id}"
+        mart_branch = f"wap_{run_id}"
+        build_cfg = GoldBuildConfig(
+            event_start=event_start,
+            event_end=event_end,
+            observation_day=obs_day,
+            release_id=run_id,
+        )
+        # Reliable S3A checkpoint dir: breaks Catalyst lineage with zero executor RAM pressure
+        # and survives executor restarts without CHECKPOINT_RDD_BLOCK_ID_NOT_FOUND.
+        active_spark.sparkContext.setCheckpointDir(
+            f"s3a://{cfg.s3_bucket}/_ops/spark_checkpoints/{run_id}"
+        )
+
         try:
             deltas = load_silver_incremental_deltas(
                 active_spark,
@@ -642,6 +856,7 @@ def run_spark_gold_incremental(
                 silver_namespace=src_ns,
                 snapshot_ids=curr_snaps,
                 deltas=deltas,
+                persisted=persisted,
             )
         except Exception:
             # Expired snapshot or non-append overwrite in Silver -> safe automatic full rebuild
@@ -656,16 +871,6 @@ def run_spark_gold_incremental(
                 settings=cfg,
                 spark=active_spark,
             )
-
-        run_id = f"gold_inc_{uuid.uuid4().hex[:10]}"
-        core_branch = f"wap_core_{run_id}"
-        mart_branch = f"wap_{run_id}"
-        build_cfg = GoldBuildConfig(
-            event_start=event_start,
-            event_end=event_end,
-            observation_day=obs_day,
-            release_id=run_id,
-        )
 
         if affected_count == 0:
             return {
@@ -682,11 +887,23 @@ def run_spark_gold_incremental(
 
         register_gold_functions(active_spark)
         build_base_dimensions(active_spark, build_cfg)
-        build_selection_views(active_spark)
+        sel = build_selection_views(active_spark)
+        for vname in (
+            "_gtmp_cand_package",
+            "_gtmp_cand_notice",
+            "_gtmp_cand_result",
+            "_gtmp_result_package_match",
+            "_gtmp_notice_package_match",
+        ):
+            _pin_inc(sel[vname], vname)
         biz = build_business_dimensions(active_spark, build_cfg)
+        _pin_inc(biz["dim_package"], "core_dim_package")
+        _pin_inc(biz["dim_scope"], "core_dim_scope")
         dem = build_demand(active_spark, build_cfg)
         not_out = build_notice(active_spark, build_cfg)
         awd = build_award(active_spark, build_cfg)
+        _pin_inc(awd["dim_party"], "core_dim_party")
+        _pin_inc(awd["fact_award"], "core_fact_award")
         sav = build_savings(active_spark, build_cfg)
         dur = build_duration(active_spark, build_cfg)
         cmp = build_competition(active_spark, build_cfg)
@@ -696,8 +913,6 @@ def run_spark_gold_incremental(
             "dim_scope": biz["dim_scope"],
             "bridge_location": dem["bridge_location"],
             "bridge_party_member": awd["bridge_party_member"],
-            "bridge_award_recipient": awd["bridge_award_recipient"],
-            "bridge_savings_award": sav["bridge_savings_award"],
             "fact_procurement_demand": dem["fact_procurement_demand"],
             "fact_tender_notice": not_out["fact_tender_notice"],
             "fact_award": awd["fact_award"],
@@ -706,8 +921,24 @@ def run_spark_gold_incremental(
             "fact_bidding_competition": cmp["fact_bidding_competition"],
         }
 
-        # MERGE INTO Tier 1 Gold Core on WAP branch
+        # Collect affected report months BEFORE publishing Tier 1 so date-shifted keys are covered
+        affected_months, include_null_month = _collect_affected_mart_months(
+            active_spark,
+            catalog=cat,
+            core_namespace=core_namespace,
+            delta_core=delta_core,
+        )
+
+        # Ensure Merge-on-Read on all 10 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
         core_names = list(delta_core.keys())
+        _ensure_core_mor_properties(
+            active_spark,
+            catalog=cat,
+            core_namespace=core_namespace,
+            table_names=core_names,
+        )
+
+        # MERGE INTO Tier 1 Gold Core on WAP branch
         for tname in core_names:
             active_spark.sql(
                 f"ALTER TABLE {cat}.{core_namespace}.{tname} CREATE OR REPLACE BRANCH `{core_branch}`"
@@ -740,18 +971,23 @@ def run_spark_gold_incremental(
             )
             raise
 
+        # Free Tier 1 persisted views before Tier 2 Marts to minimize executor memory pressure
+        for df in persisted:
+            try:
+                df.unpersist()
+            except Exception:
+                pass
+        persisted.clear()
+
         # Re-bind core_* TempViews to full updated Gold Core + merge new dims, then refresh Tier 2 Marts
         for tname in core_names:
             active_spark.read.table(f"{cat}.{core_namespace}.{tname}").createOrReplaceTempView(
                 f"core_{tname}"
             )
-        # Union existing public dimensions with any newly observed dimension rows
+        # Union existing dynamic public dimensions with any newly observed dimension rows
+        # (skip 6 static lookup dims during incremental sync to avoid unnecessary WAP commits)
         for dim_name, key_col in (
             ("dim_date", "date_key"),
-            ("dim_currency", "currency_key"),
-            ("dim_geography", "geography_key"),
-            ("dim_sector", "sector_key"),
-            ("dim_value_band", "band_key"),
             ("dim_procurement_method", "method_key"),
             ("dim_party", "party_key"),
         ):
@@ -764,21 +1000,41 @@ def run_spark_gold_incremental(
 
         mart_dims = build_public_dimensions(active_spark)
         mart_facts = build_public_facts(active_spark, build_cfg)
-        all_marts = {**mart_dims, **mart_facts}
+
+        full_replace_marts: dict[str, DataFrame] = {
+            k: v for k, v in mart_dims.items() if k not in _STATIC_GOLD_DIMS
+        }
+        full_replace_marts["fact_status_daily"] = mart_facts["fact_status_daily"]
+
+        partition_overwrite_marts: dict[str, DataFrame] = {}
+        if affected_months or include_null_month:
+            month_cond = (
+                F.trunc(F.col("report_date"), "month").isin(affected_months)
+                if affected_months
+                else F.lit(False)
+            )
+            if include_null_month:
+                month_cond = month_cond | F.col("report_date").isNull()
+            for fname in _MONTHLY_PARTITIONED_FACTS:
+                partition_overwrite_marts[fname] = mart_facts[fname].filter(month_cond)
+
+        staged_mart_names = [*full_replace_marts.keys(), *partition_overwrite_marts.keys()]
 
         try:
-            _stage_full_replace_wap(
+            _stage_incremental_marts_wap(
                 active_spark,
                 catalog=cat,
                 namespace=gold_namespace,
                 branch_name=mart_branch,
-                table_dfs=all_marts,
+                full_replace_dfs=full_replace_marts,
+                partition_overwrite_dfs=partition_overwrite_marts,
             )
             gate = run_gold_quality_gate(
                 active_spark,
                 catalog=cat,
                 namespace=gold_namespace,
                 branch_name=mart_branch,
+                staged_tables=set(staged_mart_names),
             )
             if not gate.passed:
                 raise ValueError(f"Gold incremental WAP Gate failed: {'; '.join(gate.failures)}")
@@ -787,7 +1043,7 @@ def run_spark_gold_incremental(
                 catalog=cat,
                 namespace=gold_namespace,
                 branch_name=mart_branch,
-                table_names=list(all_marts.keys()),
+                table_names=staged_mart_names,
             )
         except Exception:
             abort_wap_branch(
@@ -795,7 +1051,7 @@ def run_spark_gold_incremental(
                 catalog=cat,
                 namespace=gold_namespace,
                 branch_name=mart_branch,
-                table_names=list(all_marts.keys()),
+                table_names=staged_mart_names,
             )
             raise
 
@@ -833,6 +1089,11 @@ def run_spark_gold_incremental(
             "wall_s": wall_s,
         }
     finally:
+        for df in persisted:
+            try:
+                df.unpersist()
+            except Exception:
+                pass
         if owns_spark:
             active_spark.stop()
         gc.collect()
