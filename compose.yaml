@@ -57,6 +57,8 @@ services:
     ports:
       - "${OBJECT_STORAGE_BIND_ADDRESS:-127.0.0.1}:${OBJECT_STORAGE_API_PORT:-8333}:8333"
       - "${ICEBERG_CATALOG_BIND_ADDRESS:-127.0.0.1}:${ICEBERG_CATALOG_PORT:-8181}:8181"
+      - "127.0.0.1:${OBJECT_STORAGE_ADMIN_PORT:-23646}:23646"
+      - "127.0.0.1:${OBJECT_STORAGE_FILER_PORT:-8888}:8888"
     volumes:
       - object-storage-data:/data
     ulimits:
