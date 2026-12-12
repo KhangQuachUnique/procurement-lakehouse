@@ -1,0 +1,21 @@
+ARG SUPERSET_IMAGE=apache/superset:4.1.2
+FROM ${SUPERSET_IMAGE}
+
+USER root
+
+RUN if command -v uv >/dev/null 2>&1 && [ -x /app/.venv/bin/python ]; then \
+      uv pip install --python /app/.venv/bin/python --no-cache "psycopg2-binary>=2.9,<3" "trino[sqlalchemy]>=0.330,<1" "SQLAlchemy<2"; \
+    elif [ -x /app/.venv/bin/pip ]; then \
+      /app/.venv/bin/pip install --no-cache-dir "psycopg2-binary>=2.9,<3" "trino[sqlalchemy]>=0.330,<1" "SQLAlchemy<2"; \
+    else \
+      pip install --no-cache-dir "psycopg2-binary>=2.9,<3" "trino[sqlalchemy]>=0.330,<1" "SQLAlchemy<2"; \
+    fi
+
+COPY infra/superset/superset_config.py /app/pythonpath/superset_config.py
+COPY src/procurement/bi /app/pythonpath/procurement/bi
+RUN printf '"""Minimal namespace package for BI bundle provisioning."""\n' > /app/pythonpath/procurement/__init__.py
+COPY infra/superset/bootstrap.py /app/bootstrap.py
+
+RUN mkdir -p /app/superset_home/cache && chown -R superset:superset /app/superset_home /app/pythonpath /app/bootstrap.py
+
+USER superset

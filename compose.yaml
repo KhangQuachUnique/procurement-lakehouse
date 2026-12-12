@@ -10,8 +10,11 @@ name: procurement-lakehouse
 #   docker compose --profile spark up -d
 #   docker compose --profile spark up -d --scale spark-worker=2
 #
+# Core stack + BI serving layer (Trino + Apache Superset):
+#   docker compose --profile bi up -d --build
+#
 # Stop all:
-#   docker compose --profile spark down
+#   docker compose --profile spark --profile bi down
 # ==============================================================================
 
 x-logging: &default-logging
@@ -244,6 +247,100 @@ services:
       spark-master:
         condition: service_started
 
+  # ----------------------------------------------------------------------------
+  # 6. BI SERVING LAYER: TRINO + APACHE SUPERSET (Optional: --profile bi)
+  # ----------------------------------------------------------------------------
+  trino:
+    image: ${TRINO_IMAGE:-trinodb/trino:476}
+    profiles: [bi]
+    restart: unless-stopped
+    logging: *default-logging
+    entrypoint: ["/bin/bash", "/opt/trino/entrypoint.sh"]
+    volumes:
+      - ./infra/trino/entrypoint.sh:/opt/trino/entrypoint.sh:ro
+    environment:
+      ICEBERG_CATALOG_NAME: ${ICEBERG_CATALOG_NAME:-lake}
+      ICEBERG_CATALOG_URI: ${CONTAINER_ICEBERG_CATALOG_URI:-http://object-storage:8181}
+      ICEBERG_WAREHOUSE: ${ICEBERG_WAREHOUSE:-s3://warehouse}
+      OBJECT_STORAGE_ENDPOINT: ${CONTAINER_OBJECT_STORAGE_ENDPOINT:-http://object-storage:8333}
+      OBJECT_STORAGE_REGION: ${OBJECT_STORAGE_REGION:-us-east-1}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-procurement_admin}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-change_this_to_a_long_random_password}
+      TRINO_JVM_XMX: ${TRINO_JVM_XMX:-2G}
+      TRINO_QUERY_MAX_MEMORY: ${TRINO_QUERY_MAX_MEMORY:-1GB}
+      TRINO_QUERY_MAX_MEMORY_PER_NODE: ${TRINO_QUERY_MAX_MEMORY_PER_NODE:-768MB}
+    ports:
+      - "${TRINO_BIND_ADDRESS:-127.0.0.1}:${TRINO_PORT:-8085}:8080"
+    depends_on:
+      object-storage:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  superset-init:
+    image: ${PROCUREMENT_SUPERSET_IMAGE:-procurement-superset:4.1.2}
+    profiles: [bi]
+    restart: "no"
+    logging: *default-logging
+    command: ["python", "/app/bootstrap.py"]
+    environment: &superset-env
+      APP_POSTGRES_USER: ${APP_POSTGRES_USER:-procurement}
+      APP_POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:-password}
+      SUPERSET_POSTGRES_HOST: app-postgres
+      SUPERSET_POSTGRES_PORT: "5432"
+      SUPERSET_POSTGRES_USER: ${SUPERSET_POSTGRES_USER:-superset}
+      SUPERSET_POSTGRES_PASSWORD: ${SUPERSET_POSTGRES_PASSWORD:-superset}
+      SUPERSET_POSTGRES_DB: ${SUPERSET_POSTGRES_DB:-superset}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-procurement-lakehouse-dev-superset-secret-change-me}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@procurement.local}
+      SUPERSET_TRINO_URI: ${SUPERSET_TRINO_URI:-trino://superset@trino:8080/lake}
+      ICEBERG_CATALOG_NAME: ${ICEBERG_CATALOG_NAME:-lake}
+      GOLD_SPARK_NAMESPACE: ${GOLD_SPARK_NAMESPACE:-gold_spark}
+      GOLD_SPARK_CORE_NAMESPACE: ${GOLD_SPARK_CORE_NAMESPACE:-gold_spark_core}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+    volumes:
+      - superset-home:/app/superset_home
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+
+  superset:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.superset
+      args:
+        SUPERSET_IMAGE: ${SUPERSET_IMAGE:-apache/superset:4.1.2}
+    image: ${PROCUREMENT_SUPERSET_IMAGE:-procurement-superset:4.1.2}
+    profiles: [bi]
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *superset-env
+    volumes:
+      - superset-home:/app/superset_home
+    ports:
+      - "${SUPERSET_BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+      superset-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/health', timeout=5)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
 volumes:
   object-storage-data:
   app-postgres-data:
@@ -253,3 +350,4 @@ volumes:
   dagster-state:
   spark-scratch:
   spark-ivy-cache:
+  superset-home:

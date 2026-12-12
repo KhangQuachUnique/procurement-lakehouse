@@ -68,8 +68,12 @@ flowchart LR
 ```bash
 cp .env.example .env
 docker compose up -d --build
+
+# (Tùy chọn) Bật thêm BI Serving Layer (Trino + Apache Superset tự nạp 6-tab Dashboard)
+docker compose --profile bi build superset
+docker compose --profile bi up -d --no-build trino superset-init superset
 ```
-*(Khởi chạy SeaweedFS S3 `:8333` + Iceberg REST `:8181`, PostgreSQL 17 `:25432`, và cụm Dagster `:3002` đã tích hợp sẵn Java 21 + PySpark 4.0.0.)*
+*(Khởi chạy SeaweedFS S3 `:8333` + Iceberg REST `:8181`, PostgreSQL 17 `:25432`, và cụm Dagster `:3002` đã tích hợp sẵn Java 21 + PySpark 4.0.0. Thêm `--profile bi` để bật Trino `:8085` + Apache Superset `:8088` khi cần xem dashboard.)*
 
 ### 2. Cài Môi Trường Python Cục Bộ
 ```bash
@@ -101,6 +105,8 @@ uv sync --extra orchestration --extra spark --extra dev
 | Dịch vụ | Địa chỉ mặc định | Chức năng chính |
 | :--- | :--- | :--- |
 | **Dagster Web UI** | [http://127.0.0.1:3002](http://127.0.0.1:3002) | Điều phối Bronze, Watcher, Spark Silver/Gold & Maintenance |
+| **Apache Superset (`--profile bi`)** | [http://127.0.0.1:8088](http://127.0.0.1:8088) | Dashboard BI 6 trang live trên Gold Iceberg (user/pass mặc định `admin`/`admin`) |
+| **Trino Coordinator (`--profile bi`)** | [http://127.0.0.1:8085](http://127.0.0.1:8085) | SQL engine đọc trực tiếp Iceberg REST (`lake.gold_spark` / `gold_spark_core`) |
 | **SeaweedFS S3 Storage** | `http://<HOST>:8333` | Object Storage S3 lưu Bronze Parquet & Iceberg warehouse |
 | **Apache Iceberg REST Catalog** | `http://<HOST>:8181` | Quản lý bảng Iceberg (`silver_spark`, `gold_spark_core`, `gold_spark`) |
 | **PostgreSQL 17** | `localhost:25432` | Metadata Bronze commits, Spark watermarks & Dagster state |

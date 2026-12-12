@@ -7,3 +7,9 @@ WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'dagster')\gex
 
 SELECT 'CREATE DATABASE dagster OWNER dagster'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dagster')\gexec
+
+SELECT 'CREATE USER superset WITH PASSWORD ''superset'''
+WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'superset')\gexec
+
+SELECT 'CREATE DATABASE superset OWNER superset'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'superset')\gexec
