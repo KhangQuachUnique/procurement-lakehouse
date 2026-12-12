@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from pyspark.sql.types import (
@@ -295,3 +296,85 @@ def test_phase3a_demand_notice_award_end_to_end(spark) -> None:
     parties = [r["party_key"] for r in awd_out["dim_party"].collect()]
     assert len(parties) == len(set(parties))  # 0 duplicate PKs
     assert {"PARTY:VN01", "CON:LD01", "PARTY_INVESTOR:INV01", "PARTY_PROCURER:PROC01", "REC_NO_WINNER"} <= set(parties)
+
+
+def test_unresolved_party_and_consortium_keys_are_release_id_independent(spark) -> None:
+    _register_silver_fixtures(spark)
+    t_pub = datetime(2025, 6, 1, 8, 0, tzinfo=UTC)
+    t_close = datetime(2025, 6, 11, 8, 0, tzinfo=UTC)
+
+    # Add unresolved plan investor, unresolved notice investor/procurer, unresolved contractor & nameless consortium
+    plan_extra = spark.createDataFrame(
+        [("rev_pl2", "plan_unres", "src_pl2", "PL_UNRES", "prj2", "PRJ002", None, date(2025, 5, 20))],
+        schema=spark.table("silver_plan_revision").schema,
+    )
+    spark.table("silver_plan_revision").unionByName(plan_extra).createOrReplaceTempView("silver_plan_revision")
+
+    not_extra = spark.createDataFrame(
+        [
+            (
+                "rev_n2", "not2", "VN", "IB2500002", "01", "01", date(2025, 6, 2), t_pub,
+                t_pub, t_pub, date(2025, 6, 2), t_close, None, None, "IS_PUBLISH",
+                "src_p2", "PKG002", None, None, None, None,
+                Decimal(500000000), "VND", None, None, None, None,
+                None, None, "XL", "CDT", None, True, False, None,
+            ),
+        ],
+        schema=spark.table("silver_notice_revision").schema,
+    )
+    spark.table("silver_notice_revision").unionByName(not_extra).createOrReplaceTempView("silver_notice_revision")
+
+    ctr_extra = spark.createDataFrame(
+        [
+            ("ac_unres", "rev_r2", None, None, "Cong ty Vo Danh", None, True, None, None, Decimal(450000000), "LEAD", 1),
+        ],
+        schema=spark.table("silver_award_contractor").schema,
+    )
+    spark.table("silver_award_contractor").unionByName(ctr_extra).createOrReplaceTempView("silver_award_contractor")
+
+    def _run_with_release(rel_id: str) -> dict[str, set[Any]]:
+        cfg = GoldBuildConfig(
+            event_start=date(2025, 6, 1),
+            event_end=date(2025, 6, 30),
+            observation_day=date(2025, 6, 30),
+            release_id=rel_id,
+        )
+        build_base_dimensions(spark, cfg)
+        build_selection_views(spark)
+        build_business_dimensions(spark, cfg)
+        dem_out = build_demand(spark, cfg)
+        not_out = build_notice(spark, cfg)
+        awd_out = build_award(spark, cfg)
+        return {
+            "dim_party": {r["party_key"] for r in awd_out["dim_party"].collect()},
+            "bridge_party_member": {
+                (r["party_key"], r["member_party_key"])
+                for r in awd_out["bridge_party_member"].collect()
+            },
+            "fact_award": {
+                (r["award_business_key"], r["recipient_set_key"])
+                for r in awd_out["fact_award"].collect()
+            },
+            "fact_notice": {
+                (r["notice_business_key"], r["investor_party_key"], r["procurer_party_key"])
+                for r in not_out["fact_tender_notice"].collect()
+            },
+            "fact_demand": {
+                (r["package_key"], r["investor_party_key"])
+                for r in dem_out["fact_procurement_demand"].collect()
+            },
+        }
+
+    out_a = _run_with_release("release_alpha_111")
+    out_b = _run_with_release("release_beta_222")
+    assert out_a == out_b
+    for key_set in out_a.values():
+        for entry in key_set:
+            text_entry = str(entry)
+            assert "release_alpha_111" not in text_entry
+            assert "release_beta_222" not in text_entry
+    assert "PARTY_UNRESOLVED:ac_unres" in out_a["dim_party"]
+    assert "CON:CONSORTIUM:AWARD:rev_r2:PKG" in out_a["dim_party"]
+    assert "PARTY_UNRESOLVED:NOTICE_INVESTOR:not2" in out_a["dim_party"]
+    assert "PARTY_UNRESOLVED:NOTICE_PROCURER:not2" in out_a["dim_party"]
+    assert "PARTY_UNRESOLVED:PLAN_INVESTOR:plan_unres" in out_a["dim_party"]

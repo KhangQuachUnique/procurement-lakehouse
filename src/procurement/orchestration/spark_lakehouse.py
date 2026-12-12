@@ -1,5 +1,6 @@
 """Dagster assets, jobs, and schedules for the Apache Spark 4.0 + Iceberg Silver & Two-Tier Gold Lakehouse."""
 
+import os
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -251,13 +252,22 @@ SUCCESS_STATUSES = frozenset({"PUBLISHED", "SUCCESS", "NO_OP", "OK"})
 # LAUNCHPAD CONFIGS (empty string defaults so dates always render in YAML)
 # ============================================================================
 
+_DEFAULT_SILVER_NS = os.getenv("SPARK_SILVER_NAMESPACE", "silver_spark")
+_DEFAULT_GOLD_CORE_NS = os.getenv("SPARK_GOLD_CORE_NAMESPACE", "gold_spark_core")
+_DEFAULT_GOLD_NS = os.getenv("SPARK_GOLD_NAMESPACE", "gold_spark")
+_DEFAULT_EVENT_START = (
+    os.getenv("GOLD_EVENT_START")
+    or os.getenv("DAGSTER_BRONZE_START_DATE")
+    or "2022-01-01"
+)
+
 
 class SparkSilverConfig(Config):
     resources: str = "all"
     mode: str = "incremental"  # incremental | daily | backfill
     start_date: str = ""
     end_date: str = ""
-    namespace: str = "silver_spark"
+    namespace: str = _DEFAULT_SILVER_NS
     k3s: bool = True
     spark_master: str = ""
     driver_memory: str = "3g"
@@ -268,7 +278,7 @@ class SparkSilverResourceConfig(Config):
     mode: str = "incremental"  # incremental | daily | backfill
     start_date: str = ""
     end_date: str = ""
-    namespace: str = "silver_spark"
+    namespace: str = _DEFAULT_SILVER_NS
     k3s: bool = True
     spark_master: str = ""
     driver_memory: str = "3g"
@@ -276,17 +286,17 @@ class SparkSilverResourceConfig(Config):
 
 
 class SparkSilverDqConfig(Config):
-    namespace: str = "silver_spark"
+    namespace: str = _DEFAULT_SILVER_NS
 
 
 class SparkGoldConfig(Config):
     mode: str = "incremental"  # incremental | rebuild
-    event_start: str = "2022-01-01"
+    event_start: str = _DEFAULT_EVENT_START
     event_end: str = ""  # defaults to today (Asia/Ho_Chi_Minh)
     observation_day: str = ""  # defaults to event_end
-    silver_namespace: str = "silver_spark"
-    core_namespace: str = "gold_spark_core"
-    gold_namespace: str = "gold_spark"
+    silver_namespace: str = _DEFAULT_SILVER_NS
+    core_namespace: str = _DEFAULT_GOLD_CORE_NS
+    gold_namespace: str = _DEFAULT_GOLD_NS
     k3s: bool = True
     spark_master: str = ""
     driver_memory: str = "4g"
@@ -294,7 +304,7 @@ class SparkGoldConfig(Config):
 
 class SparkMaintenanceConfig(Config):
     namespaces: list[str] = Field(
-        default_factory=lambda: ["silver_spark", "gold_spark_core", "gold_spark"]
+        default_factory=lambda: [_DEFAULT_SILVER_NS, _DEFAULT_GOLD_CORE_NS, _DEFAULT_GOLD_NS]
     )
     retain_last_snapshots: int = 5
     expire_older_than_days: int = 7
@@ -310,9 +320,10 @@ class LakehouseE2EConfig(Config):
     refresh: bool = False
     silver_force: bool = False
     gold_mode: str = "incremental"  # incremental | rebuild
-    silver_namespace: str = "silver_spark"
-    core_namespace: str = "gold_spark_core"
-    gold_namespace: str = "gold_spark"
+    event_start: str = _DEFAULT_EVENT_START
+    silver_namespace: str = _DEFAULT_SILVER_NS
+    core_namespace: str = _DEFAULT_GOLD_CORE_NS
+    gold_namespace: str = _DEFAULT_GOLD_NS
     k3s: bool = True
     spark_master: str = ""
     driver_memory: str = "4g"
@@ -391,8 +402,8 @@ def _query_silver_dq_receipt_stats(namespace: str) -> dict[str, Any]:
                         COUNT(*) AS total_receipts,
                         COUNT(*) FILTER (WHERE status = 'PUBLISHED') AS published_receipts,
                         COUNT(*) FILTER (WHERE status = 'FAILED') AS failed_receipts,
-                        COALESCE(SUM((metrics_json->>'warn_rows')::bigint), 0) AS total_warn_rows,
-                        COALESCE(SUM((metrics_json->>'quarantined_rows')::bigint), 0) AS total_quarantined_rows
+                        COALESCE(SUM((COALESCE(NULLIF(TRIM(metrics_json), ''), '{}')::jsonb->>'warn_rows')::bigint), 0) AS total_warn_rows,
+                        COALESCE(SUM((COALESCE(NULLIF(TRIM(metrics_json), ''), '{}')::jsonb->>'quarantined_rows')::bigint), 0) AS total_quarantined_rows
                     FROM silver_spark_meta.receipts
                     WHERE namespace = :ns
                     """
@@ -890,6 +901,7 @@ def e2e_bronze_ingest_op(
         "target_date": target_iso,
         "silver_force": config.silver_force,
         "gold_mode": config.gold_mode,
+        "event_start": config.event_start,
         "silver_namespace": config.silver_namespace,
         "core_namespace": config.core_namespace,
         "gold_namespace": config.gold_namespace,
@@ -910,6 +922,7 @@ def e2e_silver_sync_op(
     from procurement.spark.config import SparkSilverSettings
 
     target_d = date.fromisoformat(e2e_ctx["target_date"])
+    silver_force = bool(e2e_ctx.get("silver_force", False))
     cfg = SparkSilverSettings.from_environment(
         load_dotenv_file=True,
         namespace=e2e_ctx["silver_namespace"],
@@ -920,9 +933,9 @@ def e2e_silver_sync_op(
     summary = run_spark_silver_all(
         resources=None,
         mode="incremental",
-        start_date=None,
+        start_date=target_d if silver_force else None,
         end_date=target_d,
-        force=bool(e2e_ctx.get("silver_force", False)),
+        force=silver_force,
         settings=cfg,
     )
     context.log.info(
@@ -980,6 +993,7 @@ def e2e_gold_sync_op(
     from procurement.spark.config import SparkSilverSettings
 
     target_d = date.fromisoformat(e2e_ctx["target_date"])
+    ev_start = date.fromisoformat(_clean_opt_str(e2e_ctx.get("event_start")) or _DEFAULT_EVENT_START)
     gold_mode = e2e_ctx.get("gold_mode", "incremental")
     cfg = SparkSilverSettings.from_environment(
         load_dotenv_file=True,
@@ -991,7 +1005,7 @@ def e2e_gold_sync_op(
 
     if gold_mode == "rebuild":
         summary = run_spark_gold_rebuild(
-            event_start=date(2022, 1, 1),
+            event_start=ev_start,
             event_end=target_d,
             observation_day=target_d,
             silver_namespace=e2e_ctx["silver_namespace"],
@@ -1002,7 +1016,7 @@ def e2e_gold_sync_op(
         )
     else:
         summary = run_spark_gold_incremental(
-            event_start=date(2022, 1, 1),
+            event_start=ev_start,
             event_end=target_d,
             observation_day=target_d,
             silver_namespace=e2e_ctx["silver_namespace"],
@@ -1044,7 +1058,7 @@ def e2e_gold_sync_op(
         )
 
     context.log_event(
-        AssetCheckEvaluation(
+        AssetCheckEvaluation(  # type: ignore[arg-type]
             asset_key=AssetKey("gold_fact_award_daily"),
             check_name="reconciliation_gate",
             passed=passed,

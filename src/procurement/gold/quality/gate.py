@@ -56,6 +56,8 @@ def run_gold_quality_gate(
                 FROM {full_name}
                 """
             ).first()
+            if row is None:
+                raise RuntimeError(f"Empty quality check result for {full_name}")
             total = int(row["total_rows"])
             distinct_pks = int(row["distinct_pks"])
             null_pks = int(row["null_pks"] or 0)
@@ -72,13 +74,19 @@ def run_gold_quality_gate(
 
         # Cross-fact award amount reconciliation
         _set_branch_for("fact_award_daily")
-        awd_sum = spark.sql(
+        awd_row = spark.sql(
             f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_award_daily"
-        ).first()[0]
+        ).first()
+        if awd_row is None:
+            raise RuntimeError("Empty award_amount_sum check result")
+        awd_sum = awd_row[0]
         _set_branch_for("fact_supplier_daily")
-        sup_sum = spark.sql(
+        sup_row = spark.sql(
             f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_supplier_daily"
-        ).first()[0]
+        ).first()
+        if sup_row is None:
+            raise RuntimeError("Empty supplier award_amount_sum check result")
+        sup_sum = sup_row[0]
         result.award_amount_sum = Decimal(str(awd_sum))
         result.supplier_amount_sum = Decimal(str(sup_sum))
         if result.award_amount_sum != result.supplier_amount_sum:
@@ -90,12 +98,13 @@ def run_gold_quality_gate(
 
         # dim_date bounds guard
         _set_branch_for("dim_date")
-        bad_dates = int(
-            spark.sql(
-                f"SELECT COUNT(*) FROM {catalog}.{namespace}.dim_date "
-                f"WHERE date_key < DATE '2000-01-01' OR date_key > DATE '2035-12-31'"
-            ).first()[0]
-        )
+        bad_dates_row = spark.sql(
+            f"SELECT COUNT(*) FROM {catalog}.{namespace}.dim_date "
+            f"WHERE date_key < DATE '2000-01-01' OR date_key > DATE '2035-12-31'"
+        ).first()
+        if bad_dates_row is None:
+            raise RuntimeError("Empty dim_date bounds check result")
+        bad_dates = int(bad_dates_row[0])
         if bad_dates > 0:
             result.passed = False
             result.failures.append(f"dim_date: {bad_dates} out-of-range dates (<2000 or >2035)")

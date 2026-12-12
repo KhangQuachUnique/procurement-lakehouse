@@ -61,7 +61,7 @@ def build_demand(
                 WHEN pl.entity_id IS NOT NULL AND NULLIF(TRIM(pl.investor_name), '') IS NOT NULL
                 THEN CONCAT('PARTY_INVESTOR_NAME:', MD5(UPPER(TRIM(pl.investor_name))))
                 WHEN pl.entity_id IS NOT NULL
-                THEN CONCAT('PARTY_UNRESOLVED:{rel_id}:PLAN_INVESTOR:', pl.entity_id)
+                THEN CONCAT('PARTY_UNRESOLVED:PLAN_INVESTOR:', pl.entity_id)
                 ELSE 'PARTY_INVESTOR:UNKNOWN'
             END AS investor_party_key,
             'PARTY_BUYER:UNKNOWN' AS procurer_party_key,

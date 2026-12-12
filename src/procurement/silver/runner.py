@@ -15,6 +15,7 @@ from pyspark.sql import SparkSession
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 
+from procurement.common.dates import today_vn
 from procurement.silver.bronze_reader import read_bronze_tables_by_name
 from procurement.silver.control import (
     PlannedBatch,
@@ -298,7 +299,7 @@ def _create_pg_engine(db_url: str) -> Engine:
     url = make_url(db_url)
     if url.drivername in {"postgresql", "postgresql+psycopg", "postgresql+psycopg2"}:
         try:
-            import psycopg  # noqa: F401
+            import psycopg  # noqa: F401  # pyright: ignore[reportMissingImports]
 
             url = url.set(drivername="postgresql+psycopg")
         except ImportError:
@@ -479,9 +480,8 @@ def run_spark_silver_all(
 ) -> dict[str, Any]:
     """Run multiple (or all 6) Silver resources sharing a single SparkSession when work exists."""
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
-    target_resources = list(resources) if resources is not None else list(SPARK_RESOURCES.keys())
-    for res in target_resources:
-        get_spark_resource(res)
+    raw_resources = list(resources) if resources is not None else list(SPARK_RESOURCES.keys())
+    target_resources = list(dict.fromkeys(get_spark_resource(res).name for res in raw_resources))
 
     if mode in {"daily", "backfill"} and (start_date is None or end_date is None):
         raise ValueError(f"--start-date and --end-date are required when mode={mode!r}")
@@ -613,15 +613,28 @@ def _parse_iso_date(value: str | None) -> date | None:
     return date.fromisoformat(value) if value else None
 
 
+def _resolve_cli_date_bounds(args: argparse.Namespace) -> tuple[date | None, date | None]:
+    if args.date is not None:
+        if args.year is not None or args.start_date is not None or args.end_date is not None:
+            raise ValueError("--date cannot be combined with --year, --start-date, or --end-date")
+        single = _parse_iso_date(args.date)
+        return single, single
+    if args.year is not None:
+        if args.start_date is not None or args.end_date is not None:
+            raise ValueError("--year cannot be combined with --start-date or --end-date")
+        return date(args.year, 1, 1), min(date(args.year, 12, 31), today_vn())
+    return _parse_iso_date(args.start_date), _parse_iso_date(args.end_date)
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m procurement.silver.runner",
+        prog="silver",
         description="Run Spark Silver pipeline (incremental, daily, or monthly backfill).",
     )
     parser.add_argument(
         "--resource",
         default="all",
-        help="Comma-separated resource names or 'all' (default: all).",
+        help="Comma-separated resource names (aliases: notify_contractor -> notice) or 'all' (default: all).",
     )
     parser.add_argument(
         "--mode",
@@ -630,14 +643,25 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Execution mode (default: incremental).",
     )
     parser.add_argument(
+        "--date",
+        default=None,
+        help="Single partition date YYYY-MM-DD (shortcut for --start-date D --end-date D).",
+    )
+    parser.add_argument(
+        "--year",
+        type=int,
+        default=None,
+        help="Calendar year YYYY (shortcut for Jan 1 through Dec 31 or today VN).",
+    )
+    parser.add_argument(
         "--start-date",
         default=None,
-        help="Start date YYYY-MM-DD (required for daily/backfill; optional lower bound for incremental).",
+        help="Start date YYYY-MM-DD (required for daily/backfill unless --date/--year; optional lower bound for incremental).",
     )
     parser.add_argument(
         "--end-date",
         default=None,
-        help="End date YYYY-MM-DD (required for daily/backfill; optional upper bound for incremental).",
+        help="End date YYYY-MM-DD (required for daily/backfill unless --date/--year; optional upper bound for incremental).",
     )
     parser.add_argument(
         "--namespace",
@@ -666,12 +690,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.resource.strip().lower() == "all"
         else [r.strip() for r in args.resource.split(",") if r.strip()]
     )
+    start_d, end_d = _resolve_cli_date_bounds(args)
     cfg = settings_from_cli_args(args, namespace=args.namespace)
     summary = run_spark_silver_all(
         resources=resources,
         mode=args.mode,
-        start_date=_parse_iso_date(args.start_date),
-        end_date=_parse_iso_date(args.end_date),
+        start_date=start_d,
+        end_date=end_d,
         force=args.force,
         settings=cfg,
     )

@@ -69,6 +69,7 @@ def build_spark_session(
         builder = builder.config("spark.jars.packages", packages)
 
     cat = settings.iceberg_catalog_name
+    s3_ssl = "true" if settings.s3_endpoint.lower().startswith("https://") else "false"
     builder = (
         builder.config("spark.executor.memory", settings.spark_executor_memory)
         .config("spark.executor.cores", str(settings.spark_executor_cores))
@@ -99,7 +100,7 @@ def build_spark_session(
             "spark.hadoop.fs.s3a.aws.credentials.provider",
             "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
         )
-        .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
+        .config("spark.hadoop.fs.s3a.connection.ssl.enabled", s3_ssl)
         # Map s3:// scheme to S3AFileSystem so Iceberg remove_orphan_files can list s3:// warehouse paths
         .config("spark.hadoop.fs.s3.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
         .config("spark.hadoop.fs.s3.endpoint", settings.s3_endpoint)
@@ -110,7 +111,7 @@ def build_spark_session(
             "spark.hadoop.fs.s3.aws.credentials.provider",
             "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
         )
-        .config("spark.hadoop.fs.s3.connection.ssl.enabled", "false")
+        .config("spark.hadoop.fs.s3.connection.ssl.enabled", s3_ssl)
         # Bound columnar batch sizes so wide raw-JSON Parquet rows never spike JVM heap
         .config("spark.sql.inMemoryColumnarStorage.batchSize", "1000")
         .config("spark.sql.parquet.columnarReaderBatchSize", "1024")

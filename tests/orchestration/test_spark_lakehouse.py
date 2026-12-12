@@ -1,13 +1,14 @@
 """Unit tests for the 54-asset Bronze -> Silver -> Gold Core -> Gold Marts Dagster Lakehouse."""
 
 from collections import Counter
-from unittest.mock import Mock
+from datetime import date
+from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
 import pytest
 
 pytest.importorskip("dagster")
-from dagster import AssetKey, Definitions, materialize
+from dagster import AssetKey, Definitions, build_op_context, materialize
 
 from procurement import bootstrap
 from procurement.ingestion.contracts import MaterializeDayResult
@@ -22,6 +23,8 @@ from procurement.orchestration.spark_lakehouse import (
     SparkGoldConfig,
     SparkSilverConfig,
     SparkSilverResourceConfig,
+    _query_silver_dq_receipt_stats,
+    e2e_silver_sync_op,
     lakehouse_daily_e2e_job,
     spark_gold_two_tier,
     spark_silver_dq_summary,
@@ -303,3 +306,133 @@ def test_lakehouse_daily_e2e_job_chains_bronze_silver_gold(monkeypatch):
     assert len(check_evals) == 1
     assert check_evals[0].check_name == "reconciliation_gate"
     assert check_evals[0].passed is True
+
+
+def test_query_silver_dq_receipt_stats_casts_metrics_json_to_jsonb() -> None:
+    executed_sql: list[str] = []
+    fake_conn = MagicMock()
+
+    def _execute(stmt, params):
+        executed_sql.append(str(stmt))
+        res = MagicMock()
+        res.mappings.return_value.one.return_value = {
+            "total_receipts": 10,
+            "published_receipts": 9,
+            "failed_receipts": 1,
+            "total_warn_rows": 3,
+            "total_quarantined_rows": 1,
+        }
+        return res
+
+    fake_conn.execute.side_effect = _execute
+    fake_engine = MagicMock()
+    fake_engine.connect.return_value.__enter__.return_value = fake_conn
+
+    with (
+        patch("procurement.spark.config.SparkSilverSettings.from_environment", return_value=_fake_settings()),
+        patch("procurement.silver.runner._create_pg_engine", return_value=fake_engine),
+    ):
+        stats = _query_silver_dq_receipt_stats("silver_spark")
+
+    assert stats["total_warn_rows"] == 3
+    assert stats["total_quarantined_rows"] == 1
+    assert "::jsonb->>'warn_rows'" in executed_sql[0]
+    assert "::jsonb->>'quarantined_rows'" in executed_sql[0]
+
+
+def test_e2e_silver_force_scopes_start_date_and_gold_uses_event_start(monkeypatch) -> None:
+    monkeypatch.setattr(SparkSilverSettings, "from_environment", classmethod(lambda cls, **kw: _fake_settings()))
+
+    silver_calls: list[dict] = []
+
+    def _capture_silver(**kwargs):
+        silver_calls.append(kwargs)
+        return {
+            "namespace": "silver_spark",
+            "mode": "incremental",
+            "status": "NO_OP",
+            "resources_failed": [],
+            "results": [],
+            "wall_s": 0.0,
+        }
+
+    monkeypatch.setattr("procurement.silver.runner.run_spark_silver_all", _capture_silver)
+
+    base_ctx = {
+        "target_date": "2026-12-09",
+        "gold_mode": "incremental",
+        "event_start": "2020-01-01",
+        "silver_namespace": "silver_spark",
+        "core_namespace": "gold_spark_core",
+        "gold_namespace": "gold_spark",
+        "k3s": True,
+        "spark_master": "",
+        "driver_memory": "4g",
+    }
+
+    e2e_silver_sync_op(build_op_context(), {**base_ctx, "silver_force": False})
+    e2e_silver_sync_op(build_op_context(), {**base_ctx, "silver_force": True})
+
+    assert silver_calls[0]["start_date"] is None
+    assert silver_calls[0]["end_date"] == date(2026, 12, 9)
+    assert silver_calls[0]["force"] is False
+
+    assert silver_calls[1]["start_date"] == date(2026, 12, 9)
+    assert silver_calls[1]["end_date"] == date(2026, 12, 9)
+    assert silver_calls[1]["force"] is True
+
+    gold_calls: list[dict] = []
+
+    def _capture_gold(**kwargs):
+        gold_calls.append(kwargs)
+        return {
+            "run_id": "gold_inc_1",
+            "status": "NO_OP",
+            "mode": "incremental",
+            "silver_namespace": "silver_spark",
+            "core_namespace": "gold_spark_core",
+            "gold_namespace": "gold_spark",
+            "award_amount_sum": "0",
+            "table_counts": {},
+            "wall_s": 0.1,
+        }
+
+    cid = uuid4()
+    aid = uuid4()
+    mock_service = Mock()
+    mock_service.materialize_day.side_effect = lambda req: MaterializeDayResult(
+        source="muasamcong",
+        resource=req.resource,
+        source_date=req.source_date,
+        status="success",
+        reused=True,
+        commit_id=cid,
+        attempt_id=aid,
+        record_count=1,
+        file_count=1,
+    )
+    monkeypatch.setattr(bootstrap, "bootstrap_services", lambda: (mock_service, Mock()))
+    monkeypatch.setattr("procurement.gold.runner.run_spark_gold_incremental", _capture_gold)
+
+    e2e_result = lakehouse_daily_e2e_job.execute_in_process(
+        run_config={
+            "ops": {
+                "e2e_bronze_ingest": {
+                    "config": {
+                        "target_date": "2026-12-09",
+                        "silver_force": True,
+                        "gold_mode": "incremental",
+                        "event_start": "2020-01-01",
+                        "k3s": True,
+                        "driver_memory": "4g",
+                    }
+                }
+            }
+        }
+    )
+    assert e2e_result.success
+    assert silver_calls[2]["start_date"] == date(2026, 12, 9)
+    assert silver_calls[2]["end_date"] == date(2026, 12, 9)
+    assert silver_calls[2]["force"] is True
+    assert gold_calls[0]["event_start"] == date(2020, 1, 1)
+    assert gold_calls[0]["event_end"] == date(2026, 12, 9)

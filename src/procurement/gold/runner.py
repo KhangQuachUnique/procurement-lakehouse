@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import gc
+import logging
 import time
 import uuid
 from datetime import date
 from typing import Any
 
 from pyspark import StorageLevel
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from procurement.common.dates import today_vn
 from procurement.gold.control import GoldWatermarkStore
 from procurement.gold.core.award import build_award
 from procurement.gold.core.competition import build_competition
@@ -32,12 +34,22 @@ from procurement.gold.source import (
     load_silver_views,
     read_silver_snapshot_ids,
 )
+from procurement.silver.runner import _create_pg_engine
 from procurement.spark.config import SparkSilverSettings
 from procurement.spark.iceberg_writer import (
     abort_wap_branch,
     merge_into_table,
     publish_wap_branch,
 )
+from procurement.spark.spark_session import build_spark_session
+
+logger = logging.getLogger(__name__)
+
+_MOR_PROPS: dict[str, str] = {
+    "write.delete.mode": "merge-on-read",
+    "write.update.mode": "merge-on-read",
+    "write.merge.mode": "merge-on-read",
+}
 
 
 def _ensure_core_mor_properties(
@@ -50,6 +62,22 @@ def _ensure_core_mor_properties(
     """Idempotently enforce Merge-on-Read table properties on Gold Core Iceberg tables."""
     for table_name in table_names:
         full_name = f"{catalog}.{core_namespace}.{table_name}"
+        try:
+            rows = spark.sql(f"SHOW TBLPROPERTIES {full_name}").collect()
+            props: dict[str, str] = {}
+            for row in rows:
+                if hasattr(row, "asDict"):
+                    d = row.asDict(recursive=False)
+                    k = d.get("key")
+                    v = d.get("value")
+                    if k is not None:
+                        props[str(k)] = str(v)
+                elif len(row) >= 2:
+                    props[str(row[0])] = str(row[1])
+            if props and all(props.get(k) == v for k, v in _MOR_PROPS.items()):
+                continue
+        except Exception:
+            pass
         spark.sql(
             f"""
             ALTER TABLE {full_name} SET TBLPROPERTIES (
@@ -84,10 +112,7 @@ def _ensure_gold_namespace_and_tables(
 
 _STATIC_GOLD_DIMS: frozenset[str] = frozenset(
     {
-        "dim_sector",
-        "dim_currency",
         "dim_value_band",
-        "dim_geography",
         "dim_duration_metric",
         "dim_progress_status",
     }
@@ -170,6 +195,32 @@ def _collect_affected_mart_months(
     return sorted(months), include_null
 
 
+def _build_affected_months_condition(
+    affected_months: list[date],
+    include_null: bool,
+) -> Column:
+    """Build an Iceberg-translatable filter on ``report_date`` for affected months."""
+    clauses: list[Column] = []
+    for month_start in affected_months:
+        next_month = date(
+            month_start.year + (month_start.month // 12),
+            (month_start.month % 12) + 1,
+            1,
+        )
+        clauses.append(
+            (F.col("report_date") >= F.lit(month_start))
+            & (F.col("report_date") < F.lit(next_month))
+        )
+    if include_null:
+        clauses.append(F.col("report_date").isNull())
+    if not clauses:
+        return F.lit(False)
+    cond = clauses[0]
+    for extra in clauses[1:]:
+        cond = cond | extra
+    return cond
+
+
 def _stage_incremental_marts_wap(
     spark: SparkSession,
     *,
@@ -178,8 +229,9 @@ def _stage_incremental_marts_wap(
     branch_name: str,
     full_replace_dfs: dict[str, DataFrame],
     partition_overwrite_dfs: dict[str, DataFrame],
+    overwrite_condition: Column | None = None,
 ) -> None:
-    """Create WAP branch for staged Mart tables and write via overwrite or dynamic overwritePartitions."""
+    """Create WAP branch for staged Mart tables and write via overwrite or partition-scoped overwrite."""
     staged_names = [*full_replace_dfs.keys(), *partition_overwrite_dfs.keys()]
     for table_name in staged_names:
         full_name = f"{catalog}.{namespace}.{table_name}"
@@ -193,14 +245,15 @@ def _stage_incremental_marts_wap(
             df.writeTo(full_name).overwrite(F.lit(True))
         for table_name, df in partition_overwrite_dfs.items():
             full_name = f"{catalog}.{namespace}.{table_name}"
-            df.writeTo(full_name).overwritePartitions()
+            if overwrite_condition is not None:
+                df.writeTo(full_name).overwrite(overwrite_condition)
+            else:
+                df.writeTo(full_name).overwritePartitions()
     finally:
         if prev_branch is not None:
             spark.conf.set("spark.wap.branch", prev_branch)
         else:
             spark.conf.unset("spark.wap.branch")
-from procurement.silver.runner import _create_pg_engine
-from procurement.spark.spark_session import build_spark_session
 
 
 def _stage_full_replace_wap(
@@ -232,7 +285,7 @@ def _stage_full_replace_wap(
 def run_spark_gold_rebuild(
     *,
     event_start: date = date(2022, 1, 1),
-    event_end: date = date(2026, 10, 31),
+    event_end: date | None = None,
     observation_day: date | None = None,
     silver_namespace: str | None = None,
     gold_namespace: str = "gold_spark",
@@ -252,7 +305,8 @@ def run_spark_gold_rebuild(
     """
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
     src_ns = silver_namespace or cfg.iceberg_namespace
-    obs_day = observation_day or event_end
+    ev_end = event_end or today_vn()
+    obs_day = observation_day or ev_end
     run_id = f"gold_{uuid.uuid4().hex[:12]}"
     mart_branch = f"wap_{run_id}"
     core_branch = f"wap_core_{run_id}"
@@ -260,7 +314,7 @@ def run_spark_gold_rebuild(
 
     build_cfg = GoldBuildConfig(
         event_start=event_start,
-        event_end=event_end,
+        event_end=ev_end,
         observation_day=obs_day,
         release_id=run_id,
     )
@@ -304,7 +358,7 @@ def run_spark_gold_rebuild(
             silver_namespace=src_ns,
             mode="rebuild",
             event_start=event_start,
-            event_end=event_end,
+            event_end=ev_end,
             observation_day=obs_day,
             status="RUNNING",
             silver_snapshots=silver_snaps,
@@ -456,7 +510,7 @@ def run_spark_gold_rebuild(
             silver_namespace=src_ns,
             mode="rebuild",
             event_start=event_start,
-            event_end=event_end,
+            event_end=ev_end,
             observation_day=obs_day,
             status="PUBLISHED",
             silver_snapshots=silver_snaps,
@@ -470,7 +524,7 @@ def run_spark_gold_rebuild(
             "core_namespace": core_namespace if persist_core else None,
             "gold_namespace": gold_namespace,
             "event_start": event_start.isoformat(),
-            "event_end": event_end.isoformat(),
+            "event_end": ev_end.isoformat(),
             "observation_day": obs_day.isoformat(),
             "award_amount_sum": str(gate.award_amount_sum),
             "table_counts": gate.table_counts,
@@ -486,7 +540,7 @@ def run_spark_gold_rebuild(
                 silver_namespace=src_ns,
                 mode="rebuild",
                 event_start=event_start,
-                event_end=event_end,
+                event_end=ev_end,
                 observation_day=obs_day,
                 status="FAILED",
                 silver_snapshots=silver_snaps,
@@ -756,7 +810,7 @@ def _filter_silver_views_to_affected(
 def run_spark_gold_incremental(
     *,
     event_start: date = date(2022, 1, 1),
-    event_end: date = date(2026, 10, 31),
+    event_end: date | None = None,
     observation_day: date | None = None,
     silver_namespace: str | None = None,
     gold_namespace: str = "gold_spark",
@@ -772,7 +826,8 @@ def run_spark_gold_incremental(
     """
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
     src_ns = silver_namespace or cfg.iceberg_namespace
-    obs_day = observation_day or event_end
+    ev_end = event_end or today_vn()
+    obs_day = observation_day or ev_end
     t_total = time.perf_counter()
 
     engine = _create_pg_engine(cfg.app_database_url)
@@ -787,7 +842,7 @@ def run_spark_gold_incremental(
     if prev is None or not prev.get("silver_snapshots"):
         return run_spark_gold_rebuild(
             event_start=event_start,
-            event_end=event_end,
+            event_end=ev_end,
             observation_day=obs_day,
             silver_namespace=src_ns,
             gold_namespace=gold_namespace,
@@ -802,6 +857,7 @@ def run_spark_gold_incremental(
     cat = cfg.iceberg_catalog_name
     prev_snaps: dict[str, int | None] = prev["silver_snapshots"]
     persisted: list[DataFrame] = []
+    checkpoint_uri: str | None = None
 
     def _pin_inc(df: DataFrame, view_name: str) -> DataFrame:
         p = df.persist(StorageLevel.DISK_ONLY)
@@ -831,15 +887,14 @@ def run_spark_gold_incremental(
         mart_branch = f"wap_{run_id}"
         build_cfg = GoldBuildConfig(
             event_start=event_start,
-            event_end=event_end,
+            event_end=ev_end,
             observation_day=obs_day,
             release_id=run_id,
         )
         # Reliable S3A checkpoint dir: breaks Catalyst lineage with zero executor RAM pressure
         # and survives executor restarts without CHECKPOINT_RDD_BLOCK_ID_NOT_FOUND.
-        active_spark.sparkContext.setCheckpointDir(
-            f"s3a://{cfg.s3_bucket}/_ops/spark_checkpoints/{run_id}"
-        )
+        checkpoint_uri = f"s3a://{cfg.s3_bucket}/_ops/spark_checkpoints/{run_id}"
+        active_spark.sparkContext.setCheckpointDir(checkpoint_uri)
 
         try:
             deltas = load_silver_incremental_deltas(
@@ -858,11 +913,16 @@ def run_spark_gold_incremental(
                 deltas=deltas,
                 persisted=persisted,
             )
-        except Exception:
+        except Exception as exc:
             # Expired snapshot or non-append overwrite in Silver -> safe automatic full rebuild
+            logger.warning(
+                "Gold incremental delta scan failed (%s: %s); falling back to full rebuild",
+                type(exc).__name__,
+                exc,
+            )
             return run_spark_gold_rebuild(
                 event_start=event_start,
-                event_end=event_end,
+                event_end=ev_end,
                 observation_day=obs_day,
                 silver_namespace=src_ns,
                 gold_namespace=gold_namespace,
@@ -885,215 +945,253 @@ def run_spark_gold_incremental(
                 "wall_s": round(time.perf_counter() - t_total, 2),
             }
 
-        register_gold_functions(active_spark)
-        build_base_dimensions(active_spark, build_cfg)
-        sel = build_selection_views(active_spark)
-        for vname in (
-            "_gtmp_cand_package",
-            "_gtmp_cand_notice",
-            "_gtmp_cand_result",
-            "_gtmp_result_package_match",
-            "_gtmp_notice_package_match",
-        ):
-            _pin_inc(sel[vname], vname)
-        biz = build_business_dimensions(active_spark, build_cfg)
-        _pin_inc(biz["dim_package"], "core_dim_package")
-        _pin_inc(biz["dim_scope"], "core_dim_scope")
-        dem = build_demand(active_spark, build_cfg)
-        not_out = build_notice(active_spark, build_cfg)
-        awd = build_award(active_spark, build_cfg)
-        _pin_inc(awd["dim_party"], "core_dim_party")
-        _pin_inc(awd["fact_award"], "core_fact_award")
-        sav = build_savings(active_spark, build_cfg)
-        dur = build_duration(active_spark, build_cfg)
-        cmp = build_competition(active_spark, build_cfg)
-
-        delta_core: dict[str, DataFrame] = {
-            "dim_package": biz["dim_package"],
-            "dim_scope": biz["dim_scope"],
-            "bridge_location": dem["bridge_location"],
-            "bridge_party_member": awd["bridge_party_member"],
-            "fact_procurement_demand": dem["fact_procurement_demand"],
-            "fact_tender_notice": not_out["fact_tender_notice"],
-            "fact_award": awd["fact_award"],
-            "fact_savings": sav["fact_savings"],
-            "fact_selection_round": dur["fact_selection_round"],
-            "fact_bidding_competition": cmp["fact_bidding_competition"],
-        }
-
-        # Collect affected report months BEFORE publishing Tier 1 so date-shifted keys are covered
-        affected_months, include_null_month = _collect_affected_mart_months(
-            active_spark,
-            catalog=cat,
-            core_namespace=core_namespace,
-            delta_core=delta_core,
-        )
-
-        # Ensure Merge-on-Read on all 10 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
-        core_names = list(delta_core.keys())
-        _ensure_core_mor_properties(
-            active_spark,
-            catalog=cat,
-            core_namespace=core_namespace,
-            table_names=core_names,
-        )
-
-        # MERGE INTO Tier 1 Gold Core on WAP branch
-        for tname in core_names:
-            active_spark.sql(
-                f"ALTER TABLE {cat}.{core_namespace}.{tname} CREATE OR REPLACE BRANCH `{core_branch}`"
-            )
         try:
-            active_spark.conf.set("spark.wap.branch", core_branch)
-            for tname, df in delta_core.items():
-                merge_into_table(
-                    active_spark,
-                    full_name=f"{cat}.{core_namespace}.{tname}",
-                    source_df=df,
-                    merge_keys=CORE_MERGE_KEYS[tname],
-                )
-            active_spark.conf.unset("spark.wap.branch")
-            publish_wap_branch(
-                active_spark,
-                catalog=cat,
-                namespace=core_namespace,
-                branch_name=core_branch,
-                table_names=core_names,
-            )
-        except Exception:
-            active_spark.conf.unset("spark.wap.branch")
-            abort_wap_branch(
-                active_spark,
-                catalog=cat,
-                namespace=core_namespace,
-                branch_name=core_branch,
-                table_names=core_names,
-            )
-            raise
+            register_gold_functions(active_spark)
+            build_base_dimensions(active_spark, build_cfg)
+            sel = build_selection_views(active_spark)
+            for vname in (
+                "_gtmp_cand_package",
+                "_gtmp_cand_notice",
+                "_gtmp_cand_result",
+                "_gtmp_result_package_match",
+                "_gtmp_notice_package_match",
+            ):
+                _pin_inc(sel[vname], vname)
+            biz = build_business_dimensions(active_spark, build_cfg)
+            _pin_inc(biz["dim_package"], "core_dim_package")
+            _pin_inc(biz["dim_scope"], "core_dim_scope")
+            dem = build_demand(active_spark, build_cfg)
+            not_out = build_notice(active_spark, build_cfg)
+            awd = build_award(active_spark, build_cfg)
+            _pin_inc(awd["dim_party"], "core_dim_party")
+            _pin_inc(awd["fact_award"], "core_fact_award")
+            sav = build_savings(active_spark, build_cfg)
+            dur = build_duration(active_spark, build_cfg)
+            cmp = build_competition(active_spark, build_cfg)
 
-        # Free Tier 1 persisted views before Tier 2 Marts to minimize executor memory pressure
-        for df in persisted:
+            delta_core: dict[str, DataFrame] = {
+                "dim_package": biz["dim_package"],
+                "dim_scope": biz["dim_scope"],
+                "bridge_location": dem["bridge_location"],
+                "bridge_party_member": awd["bridge_party_member"],
+                "fact_procurement_demand": dem["fact_procurement_demand"],
+                "fact_tender_notice": not_out["fact_tender_notice"],
+                "fact_award": awd["fact_award"],
+                "fact_savings": sav["fact_savings"],
+                "fact_selection_round": dur["fact_selection_round"],
+                "fact_bidding_competition": cmp["fact_bidding_competition"],
+            }
+
+            # Collect affected report months BEFORE publishing Tier 1 so date-shifted keys are covered
+            affected_months, include_null_month = _collect_affected_mart_months(
+                active_spark,
+                catalog=cat,
+                core_namespace=core_namespace,
+                delta_core=delta_core,
+            )
+
+            # Ensure Merge-on-Read on all 10 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
+            core_names = list(delta_core.keys())
+            _ensure_core_mor_properties(
+                active_spark,
+                catalog=cat,
+                core_namespace=core_namespace,
+                table_names=core_names,
+            )
+
+            # MERGE INTO Tier 1 Gold Core on WAP branch
+            for tname in core_names:
+                active_spark.sql(
+                    f"ALTER TABLE {cat}.{core_namespace}.{tname} CREATE OR REPLACE BRANCH `{core_branch}`"
+                )
             try:
-                df.unpersist()
+                active_spark.conf.set("spark.wap.branch", core_branch)
+                for tname, df in delta_core.items():
+                    merge_into_table(
+                        active_spark,
+                        full_name=f"{cat}.{core_namespace}.{tname}",
+                        source_df=df,
+                        merge_keys=CORE_MERGE_KEYS[tname],
+                    )
+                active_spark.conf.unset("spark.wap.branch")
+                publish_wap_branch(
+                    active_spark,
+                    catalog=cat,
+                    namespace=core_namespace,
+                    branch_name=core_branch,
+                    table_names=core_names,
+                )
+            except Exception:
+                active_spark.conf.unset("spark.wap.branch")
+                abort_wap_branch(
+                    active_spark,
+                    catalog=cat,
+                    namespace=core_namespace,
+                    branch_name=core_branch,
+                    table_names=core_names,
+                )
+                raise
+
+            # Free Tier 1 persisted views before Tier 2 Marts to minimize executor memory pressure
+            for df in persisted:
+                try:
+                    df.unpersist()
+                except Exception:
+                    pass
+            persisted.clear()
+
+            # Re-bind core_* TempViews to full updated Gold Core + merge new dims, then refresh Tier 2 Marts
+            for tname in core_names:
+                active_spark.read.table(f"{cat}.{core_namespace}.{tname}").createOrReplaceTempView(
+                    f"core_{tname}"
+                )
+            # Union existing dynamic/observed public dimensions with any newly observed dimension rows
+            # (skip 3 static lookup dims during incremental sync to avoid unnecessary WAP commits)
+            for dim_name, key_col in (
+                ("dim_date", "date_key"),
+                ("dim_currency", "currency_key"),
+                ("dim_sector", "sector_key"),
+                ("dim_geography", "geography_key"),
+                ("dim_procurement_method", "method_key"),
+                ("dim_party", "party_key"),
+            ):
+                existing = active_spark.read.table(f"{cat}.{gold_namespace}.{dim_name}")
+                new_dim = active_spark.table(f"core_{dim_name}").select(*existing.columns)
+                merged_dim = new_dim.unionByName(
+                    existing.join(new_dim.select(key_col), on=key_col, how="left_anti")
+                )
+                merged_dim.createOrReplaceTempView(f"core_{dim_name}")
+
+            mart_dims = build_public_dimensions(active_spark)
+            mart_facts = build_public_facts(active_spark, build_cfg)
+
+            full_replace_marts: dict[str, DataFrame] = {
+                k: v for k, v in mart_dims.items() if k not in _STATIC_GOLD_DIMS
+            }
+            full_replace_marts["fact_status_daily"] = mart_facts["fact_status_daily"]
+
+            partition_overwrite_marts: dict[str, DataFrame] = {}
+            month_cond: Column | None = None
+            if affected_months or include_null_month:
+                month_cond = _build_affected_months_condition(affected_months, include_null_month)
+                for fname in _MONTHLY_PARTITIONED_FACTS:
+                    partition_overwrite_marts[fname] = mart_facts[fname].filter(month_cond)
+
+            staged_mart_names = [*full_replace_marts.keys(), *partition_overwrite_marts.keys()]
+
+            try:
+                _stage_incremental_marts_wap(
+                    active_spark,
+                    catalog=cat,
+                    namespace=gold_namespace,
+                    branch_name=mart_branch,
+                    full_replace_dfs=full_replace_marts,
+                    partition_overwrite_dfs=partition_overwrite_marts,
+                    overwrite_condition=month_cond,
+                )
+                gate = run_gold_quality_gate(
+                    active_spark,
+                    catalog=cat,
+                    namespace=gold_namespace,
+                    branch_name=mart_branch,
+                    staged_tables=set(staged_mart_names),
+                )
+                if not gate.passed:
+                    raise ValueError(f"Gold incremental WAP Gate failed: {'; '.join(gate.failures)}")
+                publish_wap_branch(
+                    active_spark,
+                    catalog=cat,
+                    namespace=gold_namespace,
+                    branch_name=mart_branch,
+                    table_names=staged_mart_names,
+                )
+            except Exception:
+                abort_wap_branch(
+                    active_spark,
+                    catalog=cat,
+                    namespace=gold_namespace,
+                    branch_name=mart_branch,
+                    table_names=staged_mart_names,
+                )
+                raise
+
+            wall_s = round(time.perf_counter() - t_total, 2)
+            eng2 = _create_pg_engine(cfg.app_database_url)
+            try:
+                wm2 = GoldWatermarkStore(eng2)
+                wm2.record_run(
+                    run_id=run_id,
+                    gold_namespace=gold_namespace,
+                    core_namespace=core_namespace,
+                    silver_namespace=src_ns,
+                    mode="incremental",
+                    event_start=event_start,
+                    event_end=ev_end,
+                    observation_day=obs_day,
+                    status="PUBLISHED",
+                    silver_snapshots=curr_snaps,
+                    table_counts=gate.table_counts,
+                    wall_s=wall_s,
+                )
+            finally:
+                eng2.dispose()
+
+            return {
+                "run_id": run_id,
+                "status": "PUBLISHED",
+                "mode": "incremental",
+                "affected_keys": affected_count,
+                "silver_namespace": src_ns,
+                "core_namespace": core_namespace,
+                "gold_namespace": gold_namespace,
+                "award_amount_sum": str(gate.award_amount_sum),
+                "table_counts": gate.table_counts,
+                "wall_s": wall_s,
+            }
+        except Exception as exc:
+            wall_s = round(time.perf_counter() - t_total, 2)
+            eng_err = _create_pg_engine(cfg.app_database_url)
+            try:
+                GoldWatermarkStore(eng_err).record_run(
+                    run_id=run_id,
+                    gold_namespace=gold_namespace,
+                    core_namespace=core_namespace,
+                    silver_namespace=src_ns,
+                    mode="incremental",
+                    event_start=event_start,
+                    event_end=ev_end,
+                    observation_day=obs_day,
+                    status="FAILED",
+                    silver_snapshots=curr_snaps,
+                    wall_s=wall_s,
+                    error_message=f"{type(exc).__name__}: {exc}",
+                )
             except Exception:
                 pass
-        persisted.clear()
-
-        # Re-bind core_* TempViews to full updated Gold Core + merge new dims, then refresh Tier 2 Marts
-        for tname in core_names:
-            active_spark.read.table(f"{cat}.{core_namespace}.{tname}").createOrReplaceTempView(
-                f"core_{tname}"
-            )
-        # Union existing dynamic public dimensions with any newly observed dimension rows
-        # (skip 6 static lookup dims during incremental sync to avoid unnecessary WAP commits)
-        for dim_name, key_col in (
-            ("dim_date", "date_key"),
-            ("dim_procurement_method", "method_key"),
-            ("dim_party", "party_key"),
-        ):
-            existing = active_spark.read.table(f"{cat}.{gold_namespace}.{dim_name}")
-            new_dim = active_spark.table(f"core_{dim_name}").select(*existing.columns)
-            merged_dim = new_dim.unionByName(
-                existing.join(new_dim.select(key_col), on=key_col, how="left_anti")
-            )
-            merged_dim.createOrReplaceTempView(f"core_{dim_name}")
-
-        mart_dims = build_public_dimensions(active_spark)
-        mart_facts = build_public_facts(active_spark, build_cfg)
-
-        full_replace_marts: dict[str, DataFrame] = {
-            k: v for k, v in mart_dims.items() if k not in _STATIC_GOLD_DIMS
-        }
-        full_replace_marts["fact_status_daily"] = mart_facts["fact_status_daily"]
-
-        partition_overwrite_marts: dict[str, DataFrame] = {}
-        if affected_months or include_null_month:
-            month_cond = (
-                F.trunc(F.col("report_date"), "month").isin(affected_months)
-                if affected_months
-                else F.lit(False)
-            )
-            if include_null_month:
-                month_cond = month_cond | F.col("report_date").isNull()
-            for fname in _MONTHLY_PARTITIONED_FACTS:
-                partition_overwrite_marts[fname] = mart_facts[fname].filter(month_cond)
-
-        staged_mart_names = [*full_replace_marts.keys(), *partition_overwrite_marts.keys()]
-
-        try:
-            _stage_incremental_marts_wap(
-                active_spark,
-                catalog=cat,
-                namespace=gold_namespace,
-                branch_name=mart_branch,
-                full_replace_dfs=full_replace_marts,
-                partition_overwrite_dfs=partition_overwrite_marts,
-            )
-            gate = run_gold_quality_gate(
-                active_spark,
-                catalog=cat,
-                namespace=gold_namespace,
-                branch_name=mart_branch,
-                staged_tables=set(staged_mart_names),
-            )
-            if not gate.passed:
-                raise ValueError(f"Gold incremental WAP Gate failed: {'; '.join(gate.failures)}")
-            publish_wap_branch(
-                active_spark,
-                catalog=cat,
-                namespace=gold_namespace,
-                branch_name=mart_branch,
-                table_names=staged_mart_names,
-            )
-        except Exception:
-            abort_wap_branch(
-                active_spark,
-                catalog=cat,
-                namespace=gold_namespace,
-                branch_name=mart_branch,
-                table_names=staged_mart_names,
-            )
+            finally:
+                eng_err.dispose()
             raise
-
-        wall_s = round(time.perf_counter() - t_total, 2)
-        eng2 = _create_pg_engine(cfg.app_database_url)
-        try:
-            wm2 = GoldWatermarkStore(eng2)
-            wm2.record_run(
-                run_id=run_id,
-                gold_namespace=gold_namespace,
-                core_namespace=core_namespace,
-                silver_namespace=src_ns,
-                mode="incremental",
-                event_start=event_start,
-                event_end=event_end,
-                observation_day=obs_day,
-                status="PUBLISHED",
-                silver_snapshots=curr_snaps,
-                table_counts=gate.table_counts,
-                wall_s=wall_s,
-            )
-        finally:
-            eng2.dispose()
-
-        return {
-            "run_id": run_id,
-            "status": "PUBLISHED",
-            "mode": "incremental",
-            "affected_keys": affected_count,
-            "silver_namespace": src_ns,
-            "core_namespace": core_namespace,
-            "gold_namespace": gold_namespace,
-            "award_amount_sum": str(gate.award_amount_sum),
-            "table_counts": gate.table_counts,
-            "wall_s": wall_s,
-        }
     finally:
         for df in persisted:
             try:
                 df.unpersist()
             except Exception:
                 pass
+        if checkpoint_uri:
+            try:
+                jvm: Any = getattr(active_spark, "_jvm", None)
+                jsc: Any = getattr(active_spark, "_jsc", None)
+                if jvm is not None and jsc is not None:
+                    hpath = jvm.org.apache.hadoop.fs.Path(checkpoint_uri)
+                    hfs = hpath.getFileSystem(jsc.hadoopConfiguration())
+                    if hfs.exists(hpath):
+                        hfs.delete(hpath, True)
+            except Exception as cleanup_exc:
+                logger.warning(
+                    "Failed to clean up Spark checkpoint dir %s: %s",
+                    checkpoint_uri,
+                    cleanup_exc,
+                )
         if owns_spark:
             active_spark.stop()
         gc.collect()

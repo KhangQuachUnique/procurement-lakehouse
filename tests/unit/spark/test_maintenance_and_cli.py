@@ -9,10 +9,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from procurement.silver.cli import main as silver_spark_cli_main
+from procurement.silver.resources import get_spark_resource
 from procurement.silver.runner import (
     _build_arg_parser as build_runner_parser,
 )
 from procurement.silver.runner import (
+    _resolve_cli_date_bounds,
     run_spark_silver_all,
     run_spark_silver_incremental,
 )
@@ -62,6 +64,8 @@ def test_maintenance_options_guards() -> None:
         MaintenanceOptions(retain_last_snapshots=0)
     with pytest.raises(ValueError, match="target_file_size_bytes"):
         MaintenanceOptions(target_file_size_bytes=0)
+    with pytest.raises(ValueError, match="delete_file_threshold"):
+        MaintenanceOptions(delete_file_threshold=0)
 
 
 def test_maintain_iceberg_table_executes_four_procedures() -> None:
@@ -114,6 +118,8 @@ def test_maintain_iceberg_table_executes_four_procedures() -> None:
     assert res.orphan_dry_run is True
     assert len(fake_spark.queries) == 4
     assert "CALL lake.system.rewrite_data_files" in fake_spark.queries[0]
+    assert "'delete-file-threshold', '5'" in fake_spark.queries[0]
+    assert "'remove-dangling-deletes', 'true'" in fake_spark.queries[0]
     assert "CALL lake.system.rewrite_manifests" in fake_spark.queries[1]
     assert "older_than => TIMESTAMP '2026-11-21 12:00:00.000'" in fake_spark.queries[2]
     assert "retain_last => 5" in fake_spark.queries[2]
@@ -293,6 +299,52 @@ def test_silver_spark_cli_dispatch() -> None:
     with patch("procurement.silver.cli.maintenance_main", return_value=0) as mock_maint:
         assert silver_spark_cli_main(["maintain", "--k3s", "--dry-run-orphans"]) == 0
         mock_maint.assert_called_once_with(["--k3s", "--dry-run-orphans"])
+
+
+def test_silver_resource_alias_and_deduplication() -> None:
+    spec = get_spark_resource("notify_contractor")
+    assert spec.name == "notice"
+
+    cfg = SparkSilverSettings(
+        app_database_url="postgresql://test:test@localhost/test",
+        iceberg_namespace="silver_spark",
+    )
+    fake_spark = MagicMock()
+    with patch(
+        "procurement.silver.runner.run_spark_silver",
+        return_value={"resource": "notice", "status": "NO_OP", "batches": [], "missing_bronze_dates": [], "wall_s": 0.0},
+    ) as mock_run:
+        res = run_spark_silver_all(
+            ["notify_contractor", "notice"],
+            mode="daily",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 1, 1),
+            settings=cfg,
+            spark=fake_spark,
+        )
+    assert res["status"] == "NO_OP"
+    assert mock_run.call_count == 1
+    assert mock_run.call_args.args[0] == "notice"
+
+
+def test_silver_cli_date_and_year_shortcuts() -> None:
+    d_args = build_runner_parser().parse_args(["--date", "2025-05-10"])
+    assert _resolve_cli_date_bounds(d_args) == (date(2025, 5, 10), date(2025, 5, 10))
+
+    with patch("procurement.silver.runner.today_vn", return_value=date(2026, 6, 15)):
+        y_past = build_runner_parser().parse_args(["--year", "2024"])
+        assert _resolve_cli_date_bounds(y_past) == (date(2024, 1, 1), date(2024, 12, 31))
+
+        y_curr = build_runner_parser().parse_args(["--year", "2026"])
+        assert _resolve_cli_date_bounds(y_curr) == (date(2026, 1, 1), date(2026, 6, 15))
+
+    bad_combo = build_runner_parser().parse_args(["--date", "2025-05-10", "--year", "2025"])
+    with pytest.raises(ValueError, match="--date cannot be combined"):
+        _resolve_cli_date_bounds(bad_combo)
+
+    bad_year = build_runner_parser().parse_args(["--year", "2025", "--start-date", "2025-01-01"])
+    with pytest.raises(ValueError, match="--year cannot be combined"):
+        _resolve_cli_date_bounds(bad_year)
 
 
 def test_rich_renderers_smoke() -> None:

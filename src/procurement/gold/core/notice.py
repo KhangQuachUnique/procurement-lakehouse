@@ -43,12 +43,12 @@ def build_notice(
                 THEN CONCAT('PARTY_INVESTOR:', TRIM(n.investor_code))
                 WHEN NULLIF(TRIM(n.investor_name), '') IS NOT NULL
                 THEN CONCAT('PARTY_INVESTOR_NAME:', MD5(UPPER(TRIM(n.investor_name))))
-                ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:NOTICE_INVESTOR:', n.entity_id)
+                ELSE CONCAT('PARTY_UNRESOLVED:NOTICE_INVESTOR:', n.entity_id)
             END AS investor_party_key,
             CASE
                 WHEN NULLIF(TRIM(n.procuring_entity_code), '') IS NOT NULL
                 THEN CONCAT('PARTY_PROCURER:', TRIM(n.procuring_entity_code))
-                ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:NOTICE_PROCURER:', n.entity_id)
+                ELSE CONCAT('PARTY_UNRESOLVED:NOTICE_PROCURER:', n.entity_id)
             END AS procurer_party_key,
             n.public_date AS published_date_key,
             n.published_at,

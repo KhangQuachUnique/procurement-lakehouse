@@ -1,10 +1,10 @@
-"""Unified CLI entrypoint for Spark Silver (`silver-spark`).
+"""Unified CLI entrypoint for Spark Silver (`silver`).
 
 Examples::
 
-    silver-spark run --k3s
-    silver-spark backfill --k3s --resource notice,khlcnt --start-date 2025-01-01 --end-date 2025-06-30
-    silver-spark maintain --k3s --dry-run-orphans
+    silver run --k3s
+    silver backfill --k3s --resource notice,khlcnt --start-date 2025-01-01 --end-date 2025-06-30
+    silver maintain --k3s --dry-run-orphans
 """
 
 from __future__ import annotations

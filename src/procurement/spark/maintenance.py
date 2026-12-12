@@ -54,6 +54,7 @@ class MaintenanceOptions:
     target_file_size_bytes: int = 128 * 1024 * 1024
     min_input_files: int = 2
     min_file_size_bytes: int = 32 * 1024 * 1024
+    delete_file_threshold: int = 5
     retain_last_snapshots: int = 5
     expire_older_than_days: int = 7
     orphan_older_than_days: int = 3
@@ -68,6 +69,8 @@ class MaintenanceOptions:
             raise ValueError("target_file_size_bytes must be > 0")
         if self.min_input_files < 1:
             raise ValueError("min_input_files must be >= 1")
+        if self.delete_file_threshold < 1:
+            raise ValueError("delete_file_threshold must be >= 1")
         if self.retain_last_snapshots < 1:
             raise ValueError("retain_last_snapshots must be >= 1")
         if self.expire_older_than_days < 0:
@@ -152,7 +155,9 @@ def maintain_iceberg_table(
                 f"options => map("
                 f"'target-file-size-bytes', '{opts.target_file_size_bytes}', "
                 f"'min-input-files', '{opts.min_input_files}', "
-                f"'min-file-size-bytes', '{opts.min_file_size_bytes}'"
+                f"'min-file-size-bytes', '{opts.min_file_size_bytes}', "
+                f"'delete-file-threshold', '{opts.delete_file_threshold}', "
+                f"'remove-dangling-deletes', 'true'"
                 f"))"
             ).collect()
             if rows:
@@ -324,6 +329,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Files smaller than this threshold (MB) are candidates for compaction (default: 32).",
     )
     parser.add_argument(
+        "--delete-file-threshold",
+        type=int,
+        default=5,
+        help="Compact data files with at least N associated MoR position delete files (default: 5).",
+    )
+    parser.add_argument(
         "--retain-last",
         type=int,
         default=5,
@@ -372,6 +383,7 @@ def main(argv: list[str] | None = None) -> int:
         target_file_size_bytes=args.target_file_size_mb * 1024 * 1024,
         min_input_files=args.min_input_files,
         min_file_size_bytes=args.min_file_size_mb * 1024 * 1024,
+        delete_file_threshold=args.delete_file_threshold,
         retain_last_snapshots=args.retain_last,
         expire_older_than_days=args.older_than_days,
         orphan_older_than_days=args.orphan_older_than_days,

@@ -142,7 +142,16 @@ SPARK_RESOURCES: dict[str, SparkResourceSpec] = {
 }
 
 
+RESOURCE_ALIASES: dict[str, str] = {
+    "notify_contractor": "notice",
+}
+
+
 def get_spark_resource(name: str) -> SparkResourceSpec:
-    if name not in SPARK_RESOURCES:
-        raise KeyError(f"Unknown Spark Silver resource: {name!r}. Available: {sorted(SPARK_RESOURCES)}")
-    return SPARK_RESOURCES[name]
+    canonical = RESOURCE_ALIASES.get(name, name)
+    if canonical not in SPARK_RESOURCES:
+        raise KeyError(
+            f"Unknown Spark Silver resource: {name!r}. "
+            f"Available: {sorted(SPARK_RESOURCES)} (aliases: {sorted(RESOURCE_ALIASES)})"
+        )
+    return SPARK_RESOURCES[canonical]

@@ -413,7 +413,7 @@ def transform_contractor_result(
         F.max(F.when(F.col("_consortium_ambiguity"), 1).otherwise(0)).alias("_any_consortium_ambiguity"),
         F.max(F.when(F.col("_has_unresolved_outcome") > 0, 1).otherwise(0)).alias("_any_unresolved_outcome"),
         F.max(F.when(F.col("_incomplete_winner_price") > 0, 1).otherwise(0)).alias("_any_incomplete_price"),
-        F.countDistinct(F.when(F.col("_winner_cnt") > 0, F.col("currency"))).alias("_distinct_winner_curr"),
+        F.count_distinct(F.when(F.col("_winner_cnt") > 0, F.col("currency"))).alias("_distinct_winner_curr"),
         F.first(F.when(F.col("_winner_cnt") > 0, F.col("currency")), ignorenulls=True).alias("_first_winner_curr"),
         F.sum(F.when(F.col("_winner_cnt") > 0, F.col("winning_price"))).cast("decimal(38,6)").alias("_sum_lot_win"),
     )

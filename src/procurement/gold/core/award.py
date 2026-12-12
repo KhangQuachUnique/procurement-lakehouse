@@ -228,7 +228,7 @@ def build_award(
                 CASE
                     WHEN COALESCE(NULLIF(TRIM(contractor_code), ''), NULLIF(TRIM(tax_code), '')) IS NOT NULL
                     THEN CONCAT('PARTY:', COALESCE(NULLIF(TRIM(contractor_code), ''), NULLIF(TRIM(tax_code), '')))
-                    ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:', award_contractor_id)
+                    ELSE CONCAT('PARTY_UNRESOLVED:', award_contractor_id)
                 END AS party_key,
                 CASE
                     WHEN COALESCE(NULLIF(TRIM(contractor_code), ''), NULLIF(TRIM(tax_code), '')) IS NOT NULL
@@ -247,7 +247,7 @@ def build_award(
             SELECT
                 CONCAT(
                     'CON:',
-                    COALESCE(NULLIF(TRIM(venture_code), ''), CONCAT('CONSORTIUM_{rel_id}_', award_business_key))
+                    COALESCE(NULLIF(TRIM(venture_code), ''), CONCAT('CONSORTIUM:', award_business_key))
                 ) AS party_key,
                 'CONSORTIUM' AS party_kind,
                 venture_code AS party_code,
@@ -264,7 +264,7 @@ def build_award(
                 CASE
                     WHEN NULLIF(TRIM(investor_name), '') IS NOT NULL
                     THEN CONCAT('PARTY_INVESTOR_NAME:', MD5(UPPER(TRIM(investor_name))))
-                    ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:PLAN_INVESTOR:', entity_id)
+                    ELSE CONCAT('PARTY_UNRESOLVED:PLAN_INVESTOR:', entity_id)
                 END AS party_key,
                 CASE WHEN NULLIF(TRIM(investor_name), '') IS NOT NULL THEN 'ORGANIZATION' ELSE 'UNKNOWN' END AS party_kind,
                 CAST(NULL AS STRING) AS party_code,
@@ -282,7 +282,7 @@ def build_award(
                     THEN CONCAT('PARTY_INVESTOR:', TRIM(investor_code))
                     WHEN NULLIF(TRIM(investor_name), '') IS NOT NULL
                     THEN CONCAT('PARTY_INVESTOR_NAME:', MD5(UPPER(TRIM(investor_name))))
-                    ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:NOTICE_INVESTOR:', entity_id)
+                    ELSE CONCAT('PARTY_UNRESOLVED:NOTICE_INVESTOR:', entity_id)
                 END AS party_key,
                 CASE
                     WHEN COALESCE(NULLIF(TRIM(investor_code), ''), NULLIF(TRIM(investor_name), '')) IS NOT NULL
@@ -302,7 +302,7 @@ def build_award(
                 CASE
                     WHEN NULLIF(TRIM(procuring_entity_code), '') IS NOT NULL
                     THEN CONCAT('PARTY_PROCURER:', TRIM(procuring_entity_code))
-                    ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:NOTICE_PROCURER:', entity_id)
+                    ELSE CONCAT('PARTY_UNRESOLVED:NOTICE_PROCURER:', entity_id)
                 END AS party_key,
                 CASE WHEN NULLIF(TRIM(procuring_entity_code), '') IS NOT NULL THEN 'ORGANIZATION' ELSE 'UNKNOWN' END AS party_kind,
                 procuring_entity_code AS party_code,
@@ -357,12 +357,12 @@ def build_award(
             SELECT
                 CONCAT(
                     'CON:',
-                    COALESCE(NULLIF(TRIM(venture_code), ''), CONCAT('CONSORTIUM_{rel_id}_', award_business_key))
+                    COALESCE(NULLIF(TRIM(venture_code), ''), CONCAT('CONSORTIUM:', award_business_key))
                 ) AS party_key,
                 CASE
                     WHEN COALESCE(NULLIF(TRIM(contractor_code), ''), NULLIF(TRIM(tax_code), '')) IS NOT NULL
                     THEN CONCAT('PARTY:', COALESCE(NULLIF(TRIM(contractor_code), ''), NULLIF(TRIM(tax_code), '')))
-                    ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:', award_contractor_id)
+                    ELSE CONCAT('PARTY_UNRESOLVED:', award_contractor_id)
                 END AS member_party_key,
                 role,
                 tax_code,
@@ -418,13 +418,13 @@ def build_award(
                 WHEN rs.winner_count = 0 OR rs.winner_count IS NULL THEN 'REC_NO_WINNER'
                 WHEN rs.has_consortium THEN CONCAT(
                     'CON:',
-                    COALESCE(NULLIF(TRIM(rs.sample_venture_code), ''), CONCAT('CONSORTIUM_{rel_id}_', ai.award_business_key))
+                    COALESCE(NULLIF(TRIM(rs.sample_venture_code), ''), CONCAT('CONSORTIUM:', ai.award_business_key))
                 )
                 WHEN rs.winner_count = 1 THEN (
                     CASE
                         WHEN COALESCE(NULLIF(TRIM(rs.sample_contractor_code), ''), NULLIF(TRIM(rs.sample_tax_code), '')) IS NOT NULL
                         THEN CONCAT('PARTY:', COALESCE(NULLIF(TRIM(rs.sample_contractor_code), ''), NULLIF(TRIM(rs.sample_tax_code), '')))
-                        ELSE CONCAT('PARTY_UNRESOLVED:{rel_id}:', ai.award_business_key)
+                        ELSE CONCAT('PARTY_UNRESOLVED:', ai.award_business_key)
                     END
                 )
                 ELSE 'REC_MULTIPLE_INDEPENDENT'

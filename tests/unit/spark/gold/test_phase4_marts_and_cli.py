@@ -131,7 +131,28 @@ def test_gold_spark_cli_dispatch() -> None:
         rc = gold_spark_cli_main(["rebuild", "--k3s", "--namespace", "gold_spark_test"])
         assert rc == 0
         assert mock_rebuild.call_args.kwargs["gold_namespace"] == "gold_spark_test"
+        assert mock_rebuild.call_args.kwargs["event_end"] is None
 
     with patch("procurement.gold.cli.maintenance_main", return_value=0) as mock_maint:
         assert gold_spark_cli_main(["maintain", "--k3s", "--dry-run-orphans"]) == 0
-        mock_maint.assert_called_once_with(["--namespace", "gold_spark", "--k3s", "--dry-run-orphans"])
+        assert mock_maint.call_count == 2
+        assert mock_maint.call_args_list[0].args[0] == [
+            "--namespace",
+            "gold_spark_core",
+            "--k3s",
+            "--dry-run-orphans",
+        ]
+        assert mock_maint.call_args_list[1].args[0] == [
+            "--namespace",
+            "gold_spark",
+            "--k3s",
+            "--dry-run-orphans",
+        ]
+
+    with patch("procurement.gold.cli.maintenance_main", return_value=0) as mock_maint_ns:
+        assert gold_spark_cli_main(["maintain", "--namespace", "gold_custom", "--k3s"]) == 0
+        mock_maint_ns.assert_called_once_with(["--namespace", "gold_custom", "--k3s"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        gold_spark_cli_main(["run", "--skip-core-persist"])
+    assert exc_info.value.code != 0
