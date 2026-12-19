@@ -171,3 +171,11 @@ def render_maintenance_summary(summary: dict[str, Any], *, master: str | None = 
     for tbl in summary["tables"]:
         if tbl["status"] != "OK":
             print(f"  FAILED {tbl['table']}: {tbl['error']}", file=sys.stderr)
+
+
+def require_legacy_storage() -> None:
+    """Retained for non-layered replay and maintenance commands only."""
+    from procurement.common.settings import settings
+
+    if settings.LAYERED_STORAGE:
+        raise SystemExit("Lệnh cũ bị chặn trên hệ ba bucket. Dùng infra/live/run.sh --help")

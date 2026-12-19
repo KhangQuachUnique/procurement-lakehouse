@@ -20,7 +20,6 @@ from pydantic import Field
 from procurement import bootstrap
 from procurement.common.catalog import RESOURCE_CATALOG
 from procurement.common.dates import today_vn, validate_closed_range
-from procurement.common.settings import settings
 from procurement.ingestion.contracts import MaterializeDayRequest
 from procurement.quality.adapters import QUALITY_RESOURCES
 
@@ -90,7 +89,7 @@ def build_bronze_asset(definition):
 
         @asset(
             name=name,
-            deps=["bronze_notify_contractor"] if settings.LAYERED_STORAGE and resource_name=="bid_opening" else [],
+            deps=["bronze_notify_contractor"] if resource_name=="bid_opening" else [],
             group_name=asset_group,
             partitions_def=BRONZE_PARTITIONS,
             required_resource_keys={"object_storage"},

@@ -372,6 +372,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from procurement.spark.cli_common import require_legacy_storage
+
+    require_legacy_storage()
+
     args = _build_arg_parser().parse_args(argv)
     tables = (
         None

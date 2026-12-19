@@ -24,8 +24,7 @@ dependencies = [
 
 [project.scripts]
 ingest = "procurement.cli.ingest:main"
-silver = "procurement.silver.cli:main"
-gold = "procurement.gold.cli:main"
+lakehouse = "procurement.cli.lakehouse:main"
 
 [project.optional-dependencies]
 metadata = [

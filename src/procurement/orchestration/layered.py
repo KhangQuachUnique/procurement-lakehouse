@@ -12,27 +12,22 @@ from dagster import (
     AssetKey,
     AssetOut,
     AssetSelection,
-    AssetSpec,
     DataVersion,
-    Definitions,
     Nothing,
     Output,
-    RunRequest,
-    ScheduleDefinition,
     define_asset_job,
     in_process_executor,
     job,
     multi_asset,
     op,
-    schedule,
 )
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from procurement.gold.annual_v4 import INPUTS, PLAN_INPUTS, RESULT_INPUTS
+from procurement.gold.control.coverage import check_current
 from procurement.gold.control.releases import GoldReleaseStore
 from procurement.gold.period_v4 import YTD
-from procurement.orchestration.v4_shadow import _check_current
 from procurement.silver.control import (
     ReceiptStore,
     plan_batches,
@@ -136,7 +131,7 @@ def execute(layer, release=None):
 
                 manifest = read_manifest(engine, "vneps", release)
                 nso = json.loads((root / "nso.json").read_text())["release"]
-                _check_current(conn, manifest)
+                check_current(conn, manifest)
                 bundle = root / "bundles" / f"{release}-{nso}.zip"
                 result = run_v4(
                     spark,
@@ -151,7 +146,7 @@ def execute(layer, release=None):
                     silver_catalog="silver",
                     silver_namespace="vneps",
                     gold_catalog="gold",
-                    before_publish=lambda: _check_current(conn, manifest, lock=True),
+                    before_publish=lambda: check_current(conn, manifest, lock=True),
                 )
                 record(
                     root,
@@ -277,7 +272,7 @@ def check_release_pins(context):
             raise ValueError("Gold release mismatch")
         manifest = read_manifest(engine, "vneps", candidate["silver"])
         with engine.connect() as conn:
-            _check_current(conn, manifest)
+            check_current(conn, manifest)
         context.add_output_metadata(
             {
                 "gold": active.run_id,
@@ -311,68 +306,3 @@ def daily_dates(committed, yesterday):
         for i in (2, 1, 0)
         if yesterday - timedelta(days=i) >= FIRST
     ]
-
-
-def live_definitions(assets, bronze_job, watch_job, storage):
-    settings()
-    zone = "Asia/Ho_Chi_Minh"
-
-    @schedule(job=bronze_job, cron_schedule="0 8 * * *", execution_timezone=zone)
-    def bronze_daily_schedule(context):
-        engine = _create_pg_engine(settings().app_database_url)
-        try:
-            with engine.connect() as conn:
-                committed = set(
-                    conn.execute(
-                        text("""SELECT resource,source_date FROM bronze_meta.partitions
-                    WHERE source='muasamcong' AND current_commit_id IS NOT NULL""")
-                    )
-                )
-        finally:
-            engine.dispose()
-        tick = context.scheduled_execution_time.date()
-        for day, refresh in daily_dates(committed, tick - timedelta(days=1)):
-            yield RunRequest(
-                run_key=f"bronze:{tick}:{day}",
-                partition_key=str(day),
-                run_config={
-                    "ops": {
-                        a.key.to_user_string(): {"config": {"refresh": refresh}}
-                        for a in assets
-                        if a.key.to_user_string() != "bronze_bid_opening"
-                    }
-                },
-            )
-
-    watcher = ScheduleDefinition(
-        name="opening_daily",
-        job=watch_job,
-        cron_schedule="0 9 * * *",
-        execution_timezone=zone,
-        run_config={"ops": {"run_bid_opening_watcher": {"config": {"mode": "both"}}}},
-    )
-    transform = ScheduleDefinition(
-        name="layered_daily",
-        job=transform_job,
-        cron_schedule="0 10 * * *",
-        execution_timezone=zone,
-    )
-    return Definitions(
-        assets=[
-            *assets,
-            AssetSpec(["bronze", "nso"], group_name="nso"),
-            AssetSpec(NSO, deps=[AssetKey(["bronze", "nso"])], group_name="silver"),
-            sync_silver_tables,
-            build_gold_marts,
-        ],
-        jobs=[bronze_job, watch_job, transform_job, verify_release],
-        schedules=[bronze_daily_schedule, watcher, transform],
-        resources={"object_storage": storage},
-    )
-
-
-def green_definitions():
-    from procurement.orchestration.definitions import defs
-
-    settings()
-    return defs

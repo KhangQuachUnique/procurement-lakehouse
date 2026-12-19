@@ -4,13 +4,13 @@ import pytest
 
 pytest.importorskip("dagster")
 
+from procurement.gold.control.coverage import SOURCES, check_coverage
 from procurement.gold.period_v4 import YTD, period_end
 from procurement.orchestration import v4_shadow as job
-from procurement.orchestration.definitions import defs
 
 
 def test_manual_v4_guard_and_registration(monkeypatch):
-    assert defs.resolve_job_def("gold_v4_shadow_job")
+    assert job.gold_v4_shadow_job.name=="gold_v4_shadow_job"
     config = {"silver_release": "a" * 64, "nso_release": "b" * 64}
     calls = []
     monkeypatch.setattr(job, "execute", lambda cfg: calls.append(cfg.silver_release) or "checked")
@@ -35,10 +35,10 @@ def test_period_and_coverage():
     with pytest.raises(ValueError):
         period_end(2027)
     dates = (YTD - timedelta(days=1), YTD)
-    commits = {f"{k}/{d}": k for k in job.SOURCES for d in dates}
-    current = {(v, d): k for k, v in job.SOURCES.items() for d in dates}
-    job.check_coverage(commits, current, start=dates[0])
+    commits = {f"{k}/{d}": k for k in SOURCES for d in dates}
+    current = {(v, d): k for k, v in SOURCES.items() for d in dates}
+    check_coverage(commits, current, start=dates[0])
     for invalid in (None, "different"):
         current["bid_opening", dates[0]] = invalid
         with pytest.raises(ValueError, match="bid_opening"):
-            job.check_coverage(commits, current, start=dates[0])
+            check_coverage(commits, current, start=dates[0])

@@ -6,7 +6,7 @@
 
 - [Dashboard phân tích 21](http://127.0.0.1:8088/superset/dashboard/21/) dùng 12 dataset ảo trên cùng bốn snapshot. [Phạm vi, kiểm thử và cách phát hành](market_explorer.md).
 - [Dashboard 19](http://127.0.0.1:8088/superset/dashboard/19/) dùng Superset, 6 tab, 51 biểu đồ và thẻ cho 50 chỉ tiêu. [Bản 18](http://127.0.0.1:8088/superset/dashboard/18/) vẫn dùng được để đối chiếu trên cùng bốn snapshot. Khi cần quay lại giao diện cũ, mở bản 18. Việc này không đổi release dữ liệu.
-- [Duyệt S3](http://127.0.0.1:8090/s3/) qua service người dùng `procurement-console.service`, chỉ liệt kê metadata trên loopback. Vào `bronze/vneps/` hoặc `bronze/nso/`. File vật lý có thể thuộc commit cũ. Tra `bronze_meta.partitions.current_commit_id` trong PostgreSQL để xác định commit hiện hành.
+- [SeaweedFS Filer](http://127.0.0.1:8888/buckets/) chỉ mở trên loopback. Filer cho phép ghi, đổi tên và xóa. Chỉ dùng để xem dữ liệu. Vào `bronze/vneps/` hoặc `bronze/nso/`. File vật lý có thể thuộc commit cũ. Tra `bronze_meta.partitions.current_commit_id` trong PostgreSQL để xác định commit hiện hành.
 - [Dagster](http://127.0.0.1:3000) chạy bằng systemd user, đã bật khởi động và xác minh Linger=yes. Máy cần bật, có mạng và Docker. Cả 6 daemon báo healthy. Spark local[3], Java 21, JAR cài sẵn.
 - [Compose](../../compose.yaml) mặc định quản lý storage, metadata, trino-green, app-postgres và superset. app-postgres giữ tài khoản, metadata Superset. Các dịch vụ cũ object-storage và trino đã dừng. BI cũ dùng kết nối này có thể không truy vấn được.
 - S3 tại 127.0.0.1:38333, bucket bronze, silver, gold. Catalog REST 38181. Trino 38085. PostgreSQL 35432, DB procurement_green, schema bronze_meta, silver_spark_meta và gold_spark_meta. Dùng .env cục bộ. Giữ các volume external có tiền tố procurement-r5-shadow vì chúng đang được sử dụng chính thức.
@@ -64,6 +64,8 @@ infra/live/run.sh ingest --resource all --start-date 2022-01-01 --end-date 2026-
 
 Kiểm 1.771 ngày, còn 17 cặp nguồn và ngày thiếu commit trong khoảng này. Bỏ `--dry-run` mới thực sự cào. Mặc định tái sử dụng commit, tránh `--refresh` trên toàn bộ lịch sử. Sau khi hoàn tất Bronze, chạy `infra/live/run.sh run` để xử lý các commit thay đổi. Đây là đồng bộ tăng dần. Không có job live tự xóa và dựng lại toàn bộ kho. Gold bắt đầu từ 2023, giới hạn tại `gold/period_v4.py`. Cần duyệt phạm vi mới, kiểm tra độ phủ, đối chiếu và kiểm tra khôi phục trước khi phát hành kỳ mới.
 
-### Dọn dự án
+### Luồng vận hành sau khi dọn
 
-Có thể dọn cache Python của Metabase. Đánh giá tách `orchestration/spark_lakehouse.py` và `gold/runner.py` sau khi thay thế nhánh Dagster cũ, CLI Gold cũ và các test phụ thuộc. Giữ `v4_shadow.py` vì pipeline đang dùng `_check_current`. Giữ compose, volume và dữ liệu phục hồi R5. Chưa xóa thành phần nào của hệ thống cũ.
+[CLI](../operations-and-guides/02-cli-reference-and-workflows.md) và [Dagster](../operations-and-guides/03-dagster-orchestration-manual.md) dùng chung job. Bỏ graph hai tầng cũ, các sensor watcher không còn đăng ký và UI riêng 8090. Kiểm tra commit đầu vào dùng chung `gold/control/coverage.py`. Giữ các công cụ replay tách biệt, bản sao lưu và volume hiện tại.
+
+Đã kiểm tra lại sau thay đổi với 35 asset, ba lịch RUNNING, job verify thành công, dry-run sáu nguồn, ba bucket trên Filer và 69 thành phần dashboard 21. Các mốc triển khai trước đó được giữ ở trên để đối chiếu.

@@ -1,11 +1,4 @@
-"""Unified CLI entrypoint for Spark Silver (`silver`).
-
-Examples::
-
-    silver run --k3s
-    silver backfill --k3s --resource notice,khlcnt --start-date 2025-01-01 --end-date 2025-06-30
-    silver maintain --k3s --dry-run-orphans
-"""
+"""Legacy offline commands. Use procurement.cli.lakehouse on the live deployment."""
 
 from __future__ import annotations
 
@@ -41,6 +34,10 @@ def _build_top_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from procurement.spark.cli_common import require_legacy_storage
+
+    require_legacy_storage()
+
     raw_args = list(sys.argv[1:] if argv is None else argv)
     if not raw_args or raw_args[0] in {"-h", "--help"}:
         _build_top_parser().print_help()

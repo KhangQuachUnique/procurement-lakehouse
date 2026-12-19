@@ -209,8 +209,8 @@ def activate(engine):
 
     from sqlalchemy import text
 
+    from procurement.gold.control.coverage import check_current
     from procurement.gold.control.releases import GoldReleaseStore
-    from procurement.orchestration.v4_shadow import _check_current
     from procurement.silver.control.release import read_manifest
 
     with engine.begin() as conn:
@@ -223,7 +223,7 @@ def activate(engine):
         if json.loads((ROOT / "recovery.json").read_text())["release"] != current.run_id:
             raise ValueError("Recovery required")
         manifest = read_manifest(engine, "vneps", gold["silver"])
-        _check_current(conn, manifest, lock=True)
+        check_current(conn, manifest, lock=True)
         conn.execute(
             text(
                 "SELECT 1 FROM gold_spark_meta.active_releases WHERE gold_namespace='mart' AND run_id=:id FOR SHARE"
@@ -236,7 +236,7 @@ def activate(engine):
 
 
 if __name__ == "__main__":
-    from procurement.orchestration.layered import green_definitions, settings
+    from procurement.orchestration.layered import settings
 
     cfg = settings()
     engine = _create_pg_engine(cfg.app_database_url)
@@ -246,12 +246,6 @@ if __name__ == "__main__":
             seed(cfg, engine)
         elif step == "bootstrap":
             bootstrap(cfg, engine)
-        elif step == "run":
-            from dagster import DagsterInstance
-
-            with DagsterInstance.get() as instance:
-                result = green_definitions().get_repository_def().get_job("sync_silver_gold").execute_in_process(instance=instance)
-            print("RELEASE", result.output_for_node("build_gold_marts","dashboard_bundle"))
         elif step == "backup":
             backup(cfg, engine)
         elif step == "activate":

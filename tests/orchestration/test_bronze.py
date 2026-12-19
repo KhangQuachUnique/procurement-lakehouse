@@ -68,8 +68,9 @@ def test_definitions_cover_catalog_and_safe_execution_policy():
     assert bronze_daily_schedule.default_status is DefaultScheduleStatus.STOPPED
 
 
-def test_schedule_refreshes_three_closed_vietnam_dates_at_year_boundary():
+def test_schedule_refreshes_three_closed_vietnam_dates_at_year_boundary(caught_up):
     tick = datetime(2026, 1, 2, 1, tzinfo=UTC)
+    caught_up(tick)
     requests = list(bronze_daily_schedule(build_schedule_context(scheduled_execution_time=tick)))
     assert [r.partition_key for r in requests] == ["2025-12-30", "2025-12-31", "2026-01-01"]
     assert len({r.run_key for r in requests}) == 3

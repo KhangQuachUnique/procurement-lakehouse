@@ -1,38 +1,36 @@
-"""Production Dagster code location: Bronze ingestion + Bid-Opening watcher + Spark Silver/Gold Lakehouse."""
+"""Single Dagster graph for the three-bucket deployment. No connections at import."""
 
 from datetime import timedelta
 
 from dagster import (
+    AssetKey,
     AssetSelection,
-    DefaultScheduleStatus,
+    AssetSpec,
     Definitions,
     RunRequest,
-    ScheduleEvaluationContext,
+    ScheduleDefinition,
     define_asset_job,
     multiprocess_executor,
     schedule,
 )
+from sqlalchemy import text
 
 from procurement.common.dates import VIETNAM_TZ
-from procurement.common.settings import settings
-from procurement.orchestration.bronze import BRONZE_PARTITIONS, bronze_assets
+from procurement.orchestration.bronze import bronze_assets
+from procurement.orchestration.layered import (
+    NSO,
+    build_gold_marts,
+    daily_dates,
+    settings,
+    sync_silver_tables,
+    transform_job,
+    verify_release,
+)
 from procurement.orchestration.resources import object_storage
-from procurement.orchestration.spark_lakehouse import (
-    SPARK_LAKEHOUSE_ASSETS,
-    SPARK_LAKEHOUSE_JOBS,
-    SPARK_LAKEHOUSE_SCHEDULES,
-)
-from procurement.orchestration.v4_shadow import gold_v4_shadow_job
-from procurement.orchestration.watcher import (
-    bid_opening_due_sensor,
-    bid_opening_seed_schedule,
-    bid_opening_seed_sensor,
-    bid_opening_watcher_job,
-)
+from procurement.orchestration.watcher import bid_opening_watcher_job
+from procurement.silver.runner import _create_pg_engine
 
-# ============================================================================
-# PIPELINE JOBS (5 Unified Production Jobs)
-# ============================================================================
+zone = "Asia/Ho_Chi_Minh"
 
 bronze_job = define_asset_job(
     "bronze_backfill_job",
@@ -42,30 +40,33 @@ bronze_job = define_asset_job(
     tags={"dagster/max_retries": "0"},
 )
 
-# ============================================================================
-# SCHEDULES
-# ============================================================================
+
+def committed_days():
+    engine = _create_pg_engine(settings().app_database_url)
+    try:
+        with engine.connect() as conn:
+            return set(
+                conn.execute(
+                    text("""
+                SELECT resource,source_date FROM bronze_meta.partitions
+                WHERE source='muasamcong' AND current_commit_id IS NOT NULL
+            """)
+                )
+            )
+    finally:
+        engine.dispose()
 
 
-@schedule(
-    job=bronze_job,
-    cron_schedule="0 8 * * *",
-    execution_timezone="Asia/Ho_Chi_Minh",
-    default_status=DefaultScheduleStatus.STOPPED,
-)
-def bronze_daily_schedule(context: ScheduleEvaluationContext):
-    """Refresh the last three closed dates, matching the intended lookback."""
-    tick = context.scheduled_execution_time.astimezone(VIETNAM_TZ)
-    for offset in (3, 2, 1):
-        key = (tick.date() - timedelta(days=offset)).isoformat()
-        if key < BRONZE_PARTITIONS.start.date().isoformat():
-            continue
+@schedule(job=bronze_job, cron_schedule="0 8 * * *", execution_timezone=zone)
+def bronze_daily_schedule(context):
+    tick = context.scheduled_execution_time.astimezone(VIETNAM_TZ).date()
+    for day, refresh in daily_dates(committed_days(), tick - timedelta(days=1)):
         yield RunRequest(
-            run_key=f"bronze:{tick.date()}:{key}",
-            partition_key=key,
+            run_key=f"bronze:{tick}:{day}",
+            partition_key=str(day),
             run_config={
                 "ops": {
-                    asset.key.to_user_string(): {"config": {"refresh": True}}
+                    asset.key.to_user_string(): {"config": {"refresh": refresh}}
                     for asset in bronze_assets
                     if asset.key.to_user_string() != "bronze_bid_opening"
                 }
@@ -73,28 +74,28 @@ def bronze_daily_schedule(context: ScheduleEvaluationContext):
         )
 
 
-# ============================================================================
-# DEFINITIONS ROOT
-# ============================================================================
-
-if settings.LAYERED_STORAGE:
-    from procurement.orchestration.layered import live_definitions
-
-    defs = live_definitions(bronze_assets, bronze_job, bid_opening_watcher_job, object_storage)
-else:
-    defs = Definitions(
-        assets=[*bronze_assets, *SPARK_LAKEHOUSE_ASSETS],
-        jobs=[
-            bronze_job,
-            gold_v4_shadow_job,
-            bid_opening_watcher_job,
-            *SPARK_LAKEHOUSE_JOBS,
-        ],
-        schedules=[
-            bronze_daily_schedule,
-            bid_opening_seed_schedule,
-            *SPARK_LAKEHOUSE_SCHEDULES,
-        ],
-        sensors=[bid_opening_due_sensor, bid_opening_seed_sensor],
-        resources={"object_storage": object_storage},
-    )
+watcher = ScheduleDefinition(
+    name="opening_daily",
+    job=bid_opening_watcher_job,
+    cron_schedule="0 9 * * *",
+    execution_timezone=zone,
+    run_config={"ops": {"run_bid_opening_watcher": {"config": {"mode": "both"}}}},
+)
+transform = ScheduleDefinition(
+    name="layered_daily",
+    job=transform_job,
+    cron_schedule="0 10 * * *",
+    execution_timezone=zone,
+)
+defs = Definitions(
+    assets=[
+        *bronze_assets,
+        AssetSpec(["bronze", "nso"], group_name="nso"),
+        AssetSpec(NSO, deps=[AssetKey(["bronze", "nso"])], group_name="silver"),
+        sync_silver_tables,
+        build_gold_marts,
+    ],
+    jobs=[bronze_job, bid_opening_watcher_job, transform_job, verify_release],
+    schedules=[bronze_daily_schedule, watcher, transform],
+    resources={"object_storage": object_storage},
+)

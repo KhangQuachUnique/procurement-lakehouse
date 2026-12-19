@@ -1,11 +1,4 @@
-"""Unified CLI entrypoint for Spark Gold (``gold``).
-
-Examples::
-
-    gold run --k3s
-    gold rebuild --k3s --start-date 2022-01-01
-    gold maintain --k3s --dry-run-orphans
-"""
+"""Legacy offline commands. Use procurement.cli.lakehouse on the live deployment."""
 
 from __future__ import annotations
 
@@ -140,6 +133,10 @@ def _resolve_namespaces_and_dates(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from procurement.spark.cli_common import require_legacy_storage
+
+    require_legacy_storage()
+
     raw = list(sys.argv[1:] if argv is None else argv)
     if not raw or raw[0] in {"-h", "--help"}:
         _build_top_parser().print_help()

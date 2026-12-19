@@ -49,7 +49,8 @@ def check_dagster_guards(engine):
     from tempfile import TemporaryDirectory
     from unittest.mock import patch
 
-    from procurement.orchestration.v4_shadow import SOURCES, ShadowConfig, _check_current, execute
+    from procurement.gold.control.coverage import SOURCES, check_current
+    from procurement.orchestration.v4_shadow import ShadowConfig, execute
 
     cfg = ShadowConfig(silver_release="a" * 64, nso_release="b" * 64)
     with engine.begin() as conn, TemporaryDirectory() as root:
@@ -62,10 +63,10 @@ def check_dagster_guards(engine):
         ).all()
         names = {v: k for k, v in SOURCES.items()}
         commits = {f"{names[r]}/{d}": c for r, d, c in rows if r in names}
-        _check_current(conn, {"commits": commits}, lock=True)
+        check_current(conn, {"commits": commits}, lock=True)
         commits.pop(f"notice/{YTD}")
         try:
-            _check_current(conn, {"commits": commits})
+            check_current(conn, {"commits": commits})
         except ValueError as exc:
             assert "Missing or stale" in str(exc)
         else:

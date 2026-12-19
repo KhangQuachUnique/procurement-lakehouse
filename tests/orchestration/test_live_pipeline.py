@@ -1,0 +1,75 @@
+"""Regression coverage of the actual code location, including manual runs."""
+
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+import yaml
+
+from procurement.orchestration import layered
+from procurement.orchestration.definitions import defs
+
+
+def test_no_legacy_dispatch_or_duplicate_triggers():
+    repo = defs.get_repository_def()
+    assert not repo.sensor_defs
+    assert {s.name: (s.job_name, s.cron_schedule) for s in repo.schedule_defs} == {
+        "bronze_daily_schedule": ("bronze_backfill_job", "0 8 * * *"),
+        "opening_daily": ("bid_opening_watcher_job", "0 9 * * *"),
+        "layered_daily": ("sync_silver_gold", "0 10 * * *"),
+    }
+    assert not repo.has_job("gold_v4_shadow_job")
+    assert not repo.has_job("lakehouse_daily_e2e_job")
+    assert repo.has_job("verify_release")
+
+
+@pytest.mark.parametrize("failure", [None, "silver", "gold"])
+def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
+    calls = []
+
+    def execute(layer, release=None):
+        calls.append((layer, release))
+        if failure == layer:
+            raise ValueError("simulated publication failure")
+        if layer == "silver":
+            return "silver-pin", dict.fromkeys(layered.SILVER, 123)
+        return "gold-pin", {"mart." + k: 456 for k in layered.GOLD}
+
+    monkeypatch.setattr(layered, "execute", execute)
+    result = defs.resolve_job_def("sync_silver_gold").execute_in_process(raise_on_error=False)
+    assert result.success == (failure is None)
+    expected = [("silver", None)]
+    if failure != "silver":
+        expected.append(("gold", "silver-pin"))
+    assert calls == expected
+    outputs = {event.asset_key for event in result.get_asset_materialization_events()}
+    if failure:
+        assert not outputs.intersection(layered.GOLD.values())
+        assert (
+            not outputs
+            if failure == "silver"
+            else outputs == set(layered.SILVER.values()) | {layered.RELEASE}
+        )
+    else:
+        assert result.output_for_node("build_gold_marts", "dashboard_bundle") == "gold-pin"
+        assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values()) | {
+            layered.RELEASE,
+            layered.AssetKey(["bi", "superset_bundle"]),
+        }
+
+
+def test_filer_is_loopback_only_and_reuses_warehouse():
+    config = yaml.safe_load((Path(__file__).resolve().parents[2] / "compose.yaml").read_text())
+    storage = config["services"]["storage"]
+    assert [p for p in storage["ports"] if str(p).endswith(":8888")] == ["127.0.0.1:8888:8888"]
+    assert storage["volumes"] == ["warehouse:/data"]
+    assert config["volumes"]["warehouse"]["external"] is True
+
+
+def test_unconfigured_live_run_fails_before_connecting(monkeypatch):
+    monkeypatch.delenv("LAYERED_STORAGE", raising=False)
+    engine = Mock()
+    monkeypatch.setattr(layered, "_create_pg_engine", engine)
+    with pytest.raises(ValueError):
+        layered.execute("silver")
+    engine.assert_not_called()

@@ -2,7 +2,6 @@
 
 import os
 import re
-from datetime import timedelta
 from pathlib import Path
 
 from dagster import Config, job, op
@@ -10,15 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from procurement.common.sql import identifier
-from procurement.gold.period_v4 import START, YTD
+from procurement.gold.control.coverage import check_current
+from procurement.gold.period_v4 import YTD
 from procurement.silver.control.release import read_manifest
-
-SOURCES = {
-    "notice": "notify_contractor",
-    "bid_opening": "bid_opening",
-    "contractor_result": "contractor_result",
-    "khlcnt": "khlcnt",
-}
 
 
 class ShadowConfig(Config):
@@ -26,33 +19,6 @@ class ShadowConfig(Config):
     nso_release: str
     silver_namespace: str = "shadow_vneps"
     gold_namespace: str = "shadow_v4_ytd"
-
-
-def check_coverage(commits, current, *, start=START, end=YTD):
-    """Match every daily pointer used by the dashboard, including committed-empty days."""
-    if start > end:
-        raise ValueError("Invalid coverage window")
-    for offset in range((end - start).days + 1):
-        day = start + timedelta(days=offset)
-        for name, raw in SOURCES.items():
-            key = f"{name}/{day}"
-            if not commits.get(key) or commits[key] != current.get((raw, day)):
-                raise ValueError(f"Missing or stale Bronze input at {key}")
-
-
-def _check_current(conn, manifest, *, lock=False):
-    rows = conn.execute(
-        text(
-            """
-        SELECT resource,source_date,current_commit_id::text
-        FROM bronze_meta.partitions
-        WHERE source='muasamcong' AND source_date BETWEEN :start AND :end
-    """
-            + (" FOR SHARE" if lock else "")
-        ),
-        {"start": START, "end": YTD},
-    )
-    check_coverage(manifest["commits"], {(r, d): c for r, d, c in rows})
 
 
 def execute(config: ShadowConfig) -> str:
@@ -83,7 +49,7 @@ def execute(config: ShadowConfig) -> str:
             ):
                 raise RuntimeError("V4 publication already running")
             manifest = read_manifest(engine, config.silver_namespace, config.silver_release)
-            _check_current(conn, manifest)
+            check_current(conn, manifest)
             spark = build_spark_session(cfg, layers=LayerBuckets())
             try:
                 dest = root / config.gold_namespace
@@ -101,7 +67,7 @@ def execute(config: ShadowConfig) -> str:
                     silver_catalog="silver",
                     silver_namespace=config.silver_namespace,
                     gold_catalog="gold",
-                    before_publish=lambda: _check_current(conn, manifest, lock=True),
+                    before_publish=lambda: check_current(conn, manifest, lock=True),
                 )
                 return result.run_id
             finally:

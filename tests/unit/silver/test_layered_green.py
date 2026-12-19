@@ -53,18 +53,9 @@ def test_live_fill_oldest_gaps_before_refresh(monkeypatch):
     assert layered.daily_dates(set(), start - timedelta(days=1)) == []
 
 
-def test_production_graph_excludes_legacy_writers(monkeypatch):
-    from procurement.orchestration.definitions import (
-        bid_opening_watcher_job,
-        bronze_assets,
-        bronze_job,
-        object_storage,
-    )
+def test_production_graph_excludes_legacy_writers():
+    from procurement.orchestration.definitions import defs
 
-    monkeypatch.setattr(layered, "settings", lambda: None)
-    defs = layered.live_definitions(
-        bronze_assets, bronze_job, bid_opening_watcher_job, object_storage
-    )
     repo = defs.get_repository_def()
     assert {j.name for j in repo.get_all_jobs()} == {
         "__ASSET_JOB",

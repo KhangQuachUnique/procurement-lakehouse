@@ -1,3 +1,5 @@
+> **Tài liệu cụm thử nghiệm.** Máy vận hành hiện dùng Spark local và [CLI ba bucket](../../docs/operations-and-guides/02-cli-reference-and-workflows.md). Không trỏ worker thử nghiệm vào kho đang phục vụ.
+
 # Hướng Dẫn Triển Khai Cụm K3s + Apache Spark 4.0 Multi-Node
 
 File manifest [`spark-cluster.yaml`](./spark-cluster.yaml) triển khai cụm **Apache Spark 4.0 Standalone** trên K3s với thiết kế tối giản, không hardcode IP:
@@ -236,9 +238,8 @@ kubectl get pods -n procurement -o wide
 # 3. Kiểm tra Spark Web UI (thấy đủ số Alive Workers):
 #    http://<MASTER_IP>:8080
 
-# 4. Chạy thử Silver & Gold incremental trên cụm K3s
-.venv/bin/silver run --k3s
-.venv/bin/gold run --k3s
+# 4. Kiểm tra worker trước khi thử replay riêng trên môi trường shadow.
+kubectl get pods -n procurement
 ```
 
 ---

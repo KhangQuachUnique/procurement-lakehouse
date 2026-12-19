@@ -21,7 +21,7 @@
 Từ gốc repo, dùng [launcher](../../infra/r6/run.sh) để nhận đúng endpoint và DB. Không dùng Dagster mặc định ở thư mục gốc cho luồng mới. Thư mục làm việc Dagster riêng ngăn nạp .env cũ đè cấu hình.
 
 ```bash
-bash infra/r6/run.sh dagster job list -m procurement.orchestration.layered -a green_definitions
+bash infra/r6/run.sh dagster job list -m procurement.orchestration.definitions
 bash infra/r6/run.sh run
 bash infra/r6/bi.sh verify
 ```
