@@ -19,6 +19,8 @@ services:
       S3_BUCKET: bronze
     ports:
       - 127.0.0.1:38333:8333
+      # Native Filer permits writes. Keep it on the operator's loopback interface.
+      - 127.0.0.1:8888:8888
       - 127.0.0.1:38181:8181
     volumes: [warehouse:/data]
 
