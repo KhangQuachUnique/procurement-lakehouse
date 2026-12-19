@@ -1,0 +1,616 @@
+{
+  "date": "2026-12-18",
+  "scope": "S3 + PostgreSQL read-only, migration on disposable containers only",
+  "available_volume_kib": 59446000,
+  "inventory": {
+    "current_commits": 10608,
+    "empty": 1800,
+    "no_files": 1800,
+    "files": 13661,
+    "active_files": 13597,
+    "bytes": 15343605062,
+    "existing_targets": [],
+    "inventory": {
+      "procurement-lakehouse": {
+        "_control": [
+          71568,
+          20867975
+        ],
+        "_errors": [
+          1,
+          376
+        ],
+        "_events": [
+          12656,
+          2114329
+        ],
+        "_ops": [
+          341,
+          24082110
+        ],
+        "bronze": [
+          24141,
+          15381808508
+        ],
+        "silver": [
+          82,
+          42854154
+        ]
+      },
+      "warehouse": {
+        "bi_experiments": [
+          8,
+          18402474
+        ],
+        "gold_ml": [
+          305,
+          560690926
+        ],
+        "gold_spark": [
+          1339,
+          657837449
+        ],
+        "gold_spark_core": [
+          1264,
+          13516847982
+        ],
+        "silver_spark": [
+          11191,
+          5583523691
+        ]
+      }
+    },
+    "commit_count_mismatches": 0,
+    "unreferenced_by_attempt_status": {
+      "failed": 8,
+      "unmatched": 39
+    },
+    "unreferenced_parquet": 47,
+    "unreferenced_parquet_bytes": 17234569,
+    "missing": 0
+  },
+  "checks": [
+    "COPY_OK {\"files\": 14, \"commits\": 9, \"tables\": 10, \"resources\": 6, \"history_files\": 1, \"bytes\": 5128794}",
+    "CHECKED_OK 10 13 1306",
+    "LOCATION silver ['vneps/sample/data/00000-59-fffcad95-7780-40ba-925a-5cc7aa0d85a6-0-00001.parquet', 'vneps/sample/data/00001-60-fffcad95-7780-40ba-925a-5cc7aa0d85a6-0-00001.parquet']",
+    "LOCATION gold ['mart/sample/data/00000-74-17d29e50-34c3-4be2-898b-f618e0fc3694-0-00001.parquet', 'mart/sample/metadata/aeceb234-86c1-43e0-b183-be7a6853e5bf-m0.avro']",
+    "SPARK_TRINO_OK 1306",
+    "ROLLBACK_OK"
+  ],
+  "tests": "592 passed, 73 deselected, 42 warnings in 12.68s",
+  "other_bronze": {
+    "_dlt_loads": 4275,
+    "_dlt_pipeline_state": 2204,
+    "_dlt_version": 3953,
+    "init": 1
+  },
+  "review": {
+    "source_id_not_confirmed": 0,
+    "files": 47,
+    "rows": 11186,
+    "unmatched_rows": 17,
+    "failed_covered": 7,
+    "failed_review": 1,
+    "unmatched_covered": 27,
+    "unmatched_review": 12
+  },
+  "files": [
+    {
+      "scope": "bronze/muasamcong/contract_detail/source_date=2025-01-20",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "d56eb1455235ff57360c00779b02cabd00b1a8917fe8d7b6059d7e8d65002e6e",
+      "bytes": 297946,
+      "rows": 121,
+      "current": 121,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/contract_detail/source_date=2025-03-13",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "93677abd6b1921a5deb3847d145ac350638d22467778a6b393f4db8a0189ea0d",
+      "bytes": 330532,
+      "rows": 77,
+      "current": 77,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/contract_detail/source_date=2025-10-18",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "4dd742fd3579a02cb30807034486ebc82cd2a93b7b96a1cd4e3f4973a192d18c",
+      "bytes": 22642,
+      "rows": 11,
+      "current": 11,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/contract_performance_detail/source_date=2025-01-20",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "58508f176f0c9b134b525977954dd5fc5343e0ef222e79a6b10c8135dfa50c09",
+      "bytes": 247650,
+      "rows": 120,
+      "current": 120,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/contract_performance_detail/source_date=2025-03-13",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "2cedd034798e7b7ec566d503fcfd719191ed70f0f7c72b7391ee86ad140f422a",
+      "bytes": 98865,
+      "rows": 76,
+      "current": 76,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/contract_performance_detail/source_date=2025-10-18",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "9244695e0a38996aea9f8252f1e9bf416782ab6bb15374090c458c68c6981b93",
+      "bytes": 16616,
+      "rows": 11,
+      "current": 11,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/khlcnt_bid_package_detail/source_date=2026-05-15",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "failed",
+      "object_sha256": "53c468248441047ef1e5015919bdd534ca915d2fc48d5ce8672d98e2969e4062",
+      "bytes": 6444716,
+      "rows": 3238,
+      "current": 4033,
+      "outside_current": 4
+    },
+    {
+      "scope": "bronze/muasamcong/khlcnt_plan_detail/source_date=2026-05-15",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "failed",
+      "object_sha256": "512847aaebe3366fcadd1c8f5ec94587576189a5f5b22de3fe6dc2ab09177415",
+      "bytes": 2180692,
+      "rows": 1600,
+      "current": 1966,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-01",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "afd37f6be833c12abef998426c41a23e0c607be5ed0711d61acd37abe3607cd4",
+      "bytes": 51596,
+      "rows": 35,
+      "current": 35,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-02",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "39d68e20c774466e548ab1733537bc13d008cab47bba1867abadc2fbfbcf8c23",
+      "bytes": 72601,
+      "rows": 48,
+      "current": 48,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-03",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "becc266bf955c6d526841df504c703e9d768680127018d2fffbe42cf9a4d696b",
+      "bytes": 32775,
+      "rows": 17,
+      "current": 17,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-04",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "59cbad0eeff98e52b5398335f8ef4bf9cdd14139f649681700a168a8d17cd015",
+      "bytes": 47351,
+      "rows": 38,
+      "current": 38,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-05",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "4d3143610f265aaf3bb4dfeca5ebf9f38c0cf4122d90ac1ca214757febd7b575",
+      "bytes": 287574,
+      "rows": 220,
+      "current": 220,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-06",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "e2ada3c6628dff640f6aab172fdacb1fb3a2e9f69b6459a16d1fefc433a039e8",
+      "bytes": 237803,
+      "rows": 191,
+      "current": 191,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-07",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "32810eaef6bc98d565da65e61f893e0f29690a9e62b2472ff0f50965b47c910a",
+      "bytes": 244582,
+      "rows": 188,
+      "current": 188,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-08",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "dedb66d55d7a85dc9746537e603790ec283135ac39eab642cbbe54d3943a78a7",
+      "bytes": 237153,
+      "rows": 193,
+      "current": 193,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-09",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "a31db347731b7a5ca823ab2f5fbecd2db48a0773aa7b2d6195ab8a9607c8caa5",
+      "bytes": 242237,
+      "rows": 190,
+      "current": 190,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-10",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "108877e86596b4db1e3fe0f0ea981864b4474192ae135ddc58c81d1e73fc913a",
+      "bytes": 200127,
+      "rows": 150,
+      "current": 150,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-11",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "27fd62d92912c82b0cb1f2e2b47f66e5338028079e5f4fa9657cfd78f247f9c1",
+      "bytes": 37065,
+      "rows": 23,
+      "current": 23,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-12",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "1064749b9c2493be9b0872e2440f195fae92899567add9e380b6601f0cf5fa94",
+      "bytes": 234291,
+      "rows": 181,
+      "current": 181,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-13",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "8d3ef996aa05703ffd5f5c973bd932a56b7b6808b80b20f9bd0546837ff86751",
+      "bytes": 219797,
+      "rows": 171,
+      "current": 171,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-14",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "919da08106c63144d8a0bf4ecb0eb2bc80218972542662bccebd699f4fe4d98a",
+      "bytes": 228591,
+      "rows": 183,
+      "current": 183,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-15",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "c3fe1f69724c54fa6e65ce0880808eb967f56c0368852ea446e97782c0063130",
+      "bytes": 251873,
+      "rows": 198,
+      "current": 198,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-16",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "53e5b9b959e21606ddf415e6a4284270a543186ac0603a599b32206f5dce9dce",
+      "bytes": 241264,
+      "rows": 186,
+      "current": 186,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-17",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "b64d2992f6eb37ea12bc34074ba6dc8bef11e775204060225834295c8d423579",
+      "bytes": 81731,
+      "rows": 66,
+      "current": 66,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-18",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "db22eb9cdaa59924ffab76e1df214fc4b067fe77a6410616408cfc1873a461dd",
+      "bytes": 43126,
+      "rows": 37,
+      "current": 37,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-19",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "192098c87b7574ba1b01a075e237f8e1ad059dd91bc219fcffe11f1f259abdd9",
+      "bytes": 220156,
+      "rows": 177,
+      "current": 177,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-20",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "cfdcca29551fc7e964a647992caa5654be47f02c8bc39c00ecab63ac8009eb85",
+      "bytes": 304184,
+      "rows": 232,
+      "current": 232,
+      "outside_current": 2
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-21",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "0184e9cd8d24cade242bae39db23d0dbedf8bf07c56c3f94b8f718b7b4e9bc6b",
+      "bytes": 220474,
+      "rows": 169,
+      "current": 169,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-22",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "6aa84f82c159870145bef7b698db7e9b84391e0eed20d1293ffb68ce2bc466b3",
+      "bytes": 292362,
+      "rows": 227,
+      "current": 227,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-23",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "f833837ee37f88259c6cb6c9d81bd35d18f09551d9530fb5a1d4e81e03cd145c",
+      "bytes": 275917,
+      "rows": 222,
+      "current": 222,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-24",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "5c577d2fa62069cfc61fc8bc7444f92ed43a7548ef17c811efe7623bd1120680",
+      "bytes": 97589,
+      "rows": 76,
+      "current": 76,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-25",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "f847659c7ccdb47ead2d392fd5d14aff9fdc7bc94c28bf8c60d758b130106cd2",
+      "bytes": 48562,
+      "rows": 29,
+      "current": 29,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-26",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "1a38a70dd703ac376871002d71e99c8427c3abe1d06e3222c448db247806fcb9",
+      "bytes": 267732,
+      "rows": 198,
+      "current": 198,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-27",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "21c6f3b22a89e9a4150bf0dcd3d8e1bc59908c6210014d84db8666560827dfc4",
+      "bytes": 255801,
+      "rows": 195,
+      "current": 195,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-28",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "93c3523ab0a77df05f7c67c3263a2b32c7ef31122158dc28c6e7bba629e09b3f",
+      "bytes": 306373,
+      "rows": 249,
+      "current": 249,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-29",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "b407361139028814a4f521d54f8fade1ce1c444bf7347e62a23998001804f3a2",
+      "bytes": 253526,
+      "rows": 204,
+      "current": 204,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-30",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "f0ee2bde8aecc88077c2c089975b1ca7a9140fc1f16cf58457a3a9c17fcb47e6",
+      "bytes": 303104,
+      "rows": 241,
+      "current": 242,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-01-31",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "17aad119422ee55f86aa21b93fb1ca9a19c9ffd565e8dcb219cb04e6a3704164",
+      "bytes": 124239,
+      "rows": 112,
+      "current": 113,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-01",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "e8f8b9c390e029fcddb2aeccc4223a82603d93461a6c6726d4e8253d5cdd0f5f",
+      "bytes": 38863,
+      "rows": 23,
+      "current": 23,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-02",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "c91ef60309c4b706a305de272ec291be70464dfb7530969650117c0a7605aa7e",
+      "bytes": 305872,
+      "rows": 249,
+      "current": 249,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-03",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "c158e3b1df25a8f288a7b4fc568fa229c6b333515ff7bbaa4015d9335d90835d",
+      "bytes": 361276,
+      "rows": 292,
+      "current": 292,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-04",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "154380ab8afd4e195d1a2a130d04e6e0e36e1940c75af9732ff05d8ba4f3245e",
+      "bytes": 294685,
+      "rows": 229,
+      "current": 229,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-05",
+      "source_id_not_confirmed": 0,
+      "decision": "retain_review",
+      "attempt": "unmatched",
+      "object_sha256": "fc9a0104357c9837e1020ec99fa1698ec9494ec1f7512b03b46e8da16630d019",
+      "bytes": 267160,
+      "rows": 205,
+      "current": 205,
+      "outside_current": 1
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-06",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "eaecd98fb919989aee60e2efd10a03330c03c231bd60289b84f206decc2e4dfe",
+      "bytes": 230661,
+      "rows": 191,
+      "current": 191,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-07",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "fe4fd3bb5cb93ca855eff16ec32d89d425a606412138c3e86e6fd9ddcfa487d0",
+      "bytes": 101695,
+      "rows": 77,
+      "current": 77,
+      "outside_current": 0
+    },
+    {
+      "scope": "bronze/muasamcong/project_detail/source_date=2026-02-08",
+      "source_id_not_confirmed": 0,
+      "decision": "omit_from_new_bronze",
+      "attempt": "unmatched",
+      "object_sha256": "5ce8fa61266103453518523d7ce2dc5f8e737b7ca3763e81ce166228ae4c488e",
+      "bytes": 33142,
+      "rows": 20,
+      "current": 20,
+      "outside_current": 0
+    }
+  ]
+}

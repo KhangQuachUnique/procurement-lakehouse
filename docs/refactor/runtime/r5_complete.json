@@ -1,0 +1,340 @@
+{
+  "date": "2026-12-18",
+  "environment": "isolated shadow",
+  "silver_snapshots": {
+    "plan_revision": 3675229737812987655,
+    "package_revision": 9197855423406081496,
+    "package_location": 2254692868309985497,
+    "notice_revision": 7659926017216566459,
+    "notice_location": 3604608815077802967,
+    "notice_lot": 3844585801203192253,
+    "opening_revision": 4620510003619304024,
+    "opening_phase": 1949251261512034653,
+    "opening_submission": 7309031126162642440,
+    "opening_lot_submission": 3240486328948323515,
+    "result_revision": 4577728139447988446,
+    "award_lot": 6589089784434973786,
+    "award_contractor": 3393829771057955658
+  },
+  "annual": [
+    {
+      "observation_year": 2023,
+      "award_vnd": "571150356162513.012200",
+      "attributed_vnd": "520027470405049.542200",
+      "awarded_scopes": 642183,
+      "identified_scopes": 639125,
+      "cr10_pct": 9.300371601799336,
+      "hhi": 14.781446565205085,
+      "bidders": 63974,
+      "first_seen": 63974,
+      "returning_bidders": 0,
+      "reactivated": 0,
+      "nso_release_id": "197149f4ac390829669fa96832202278dc4a765411136cfe99e64b1d28ca38fd"
+    },
+    {
+      "observation_year": 2024,
+      "award_vnd": "645307272034998.860500",
+      "attributed_vnd": "599061622016749.126300",
+      "awarded_scopes": 865262,
+      "identified_scopes": 862796,
+      "cr10_pct": 7.851566303042666,
+      "hhi": 10.488011281693051,
+      "bidders": 79909,
+      "first_seen": 51070,
+      "returning_bidders": 28839,
+      "reactivated": 0,
+      "nso_release_id": "197149f4ac390829669fa96832202278dc4a765411136cfe99e64b1d28ca38fd"
+    },
+    {
+      "observation_year": 2025,
+      "award_vnd": "823310531102962.586100",
+      "attributed_vnd": "756995864797964.751500",
+      "awarded_scopes": 959045,
+      "identified_scopes": 956109,
+      "cr10_pct": 8.258472621845417,
+      "hhi": 11.198668227207078,
+      "bidders": 63912,
+      "first_seen": 34936,
+      "returning_bidders": 27127,
+      "reactivated": 1849,
+      "nso_release_id": "197149f4ac390829669fa96832202278dc4a765411136cfe99e64b1d28ca38fd"
+    }
+  ],
+  "checks": [
+    "RESTORE_OK four tables, corrected month, partial refresh blocked, rollback",
+    "V4_OK {'shadow_v4.v4_bidder_cohort': 3072468669322106201, 'shadow_v4.v4_country_month': 8714704915819816143, 'shadow_v4.v4_country_year': 7741465267056113985, 'shadow_v4.v4_province_year': 2870030471464289248} {'shadow_v4.v4_bidder_cohort': 9218114952918195439, 'shadow_v4.v4_country_month': 4784372288116732628, 'shadow_v4.v4_country_year': 1644245490559309076, 'shadow_v4.v4_province_year': 5790103234253297079} NO_OP, rollback 68 -> 102",
+    "SUPERSET_V4_OK 150 chart queries, 2 releases + preview, 34 provinces"
+  ],
+  "row_delta_outside_window": {
+    "query": "20261218_111225_00056_2ea87",
+    "source_date": "2026-11-01",
+    "award_lot_rows": [
+      0,
+      0,
+      473
+    ]
+  },
+  "tests": [
+    "581 passed, 72 deselected, 42 warnings in 12.31s",
+    "3 passed in 30.60s",
+    "2 passed, 13 deselected in 133.37s (0:02:13)",
+    "REVIEW_OK {'country_year': 3, 'province_year': 102, 'country_month': 36, 'bidder_cohort': 6}"
+  ],
+  "sha256": {
+    "artifacts/v4-serving-backup.zip": "12f17299321cf95f3ec299fc3821b77f32825e1083ed22b8a2acf6b96dfd4771",
+    "artifacts/superset/procurement-v4.zip": "c18a3381d8ef023e04a2ab22f267eaaf2a13fbebf7f2e73440d8cbcede9fea7a",
+    "artifacts/v4-data.zip": "2053d66106cf2693d8e64216bbfc53a6ca1d8bd4acbe61e117b8c69fae6504c4"
+  },
+  "browser_metrics_ms_rows": [
+    [
+      "money",
+      1433.25,
+      3
+    ],
+    [
+      "investment",
+      1432.17,
+      3
+    ],
+    [
+      "lots",
+      1433.581,
+      3
+    ],
+    [
+      "recovered",
+      1434.307,
+      3
+    ],
+    [
+      "monthly_plans",
+      1464.907,
+      36
+    ],
+    [
+      "monthly_money",
+      1554.682,
+      36
+    ],
+    [
+      "monthly_notices",
+      2750.213,
+      36
+    ],
+    [
+      "monthly_budget",
+      2796.407,
+      36
+    ],
+    [
+      "events",
+      615.122,
+      3
+    ],
+    [
+      "first_seen_n",
+      625.143,
+      3
+    ],
+    [
+      "win",
+      846.72,
+      3
+    ],
+    [
+      "returning_n",
+      846.651,
+      3
+    ],
+    [
+      "awaiting",
+      854.204,
+      3
+    ],
+    [
+      "active",
+      876.83,
+      3
+    ],
+    [
+      "cohort_retention",
+      1528.202,
+      6
+    ],
+    [
+      "reactivated_n",
+      1539.277,
+      3
+    ],
+    [
+      "monthly_active",
+      1755.196,
+      36
+    ],
+    [
+      "monthly_win",
+      1766.195,
+      36
+    ],
+    [
+      "single",
+      627.091,
+      3
+    ],
+    [
+      "coverage",
+      685.19,
+      3
+    ],
+    [
+      "known",
+      690.218,
+      3
+    ],
+    [
+      "avg_bids",
+      690.495,
+      3
+    ],
+    [
+      "concentration",
+      994.794,
+      3
+    ],
+    [
+      "cr10",
+      1003.175,
+      3
+    ],
+    [
+      "identified",
+      1696.623,
+      3
+    ],
+    [
+      "monthly_single",
+      1870.381,
+      36
+    ],
+    [
+      "monthly_three",
+      1873.831,
+      36
+    ],
+    [
+      "monthly_avg",
+      1996.633,
+      36
+    ],
+    [
+      "matched",
+      992.887,
+      3
+    ],
+    [
+      "sample",
+      1011.668,
+      3
+    ],
+    [
+      "base",
+      1040.564,
+      3
+    ],
+    [
+      "delta",
+      1042.417,
+      3
+    ],
+    [
+      "monthly_gap",
+      1140.408,
+      36
+    ],
+    [
+      "monthly_median",
+      1545.971,
+      36
+    ],
+    [
+      "monthly_amount",
+      1697.546,
+      36
+    ],
+    [
+      "monthly_over",
+      1698.153,
+      36
+    ],
+    [
+      "opened_n",
+      572.685,
+      3
+    ],
+    [
+      "finished",
+      592.053,
+      3
+    ],
+    [
+      "published",
+      592.911,
+      3
+    ],
+    [
+      "duration",
+      595.649,
+      3
+    ],
+    [
+      "success_n",
+      671.392,
+      3
+    ],
+    [
+      "completion",
+      888.541,
+      3
+    ],
+    [
+      "monthly_waiting",
+      1280.006,
+      36
+    ],
+    [
+      "monthly_complete",
+      1291.284,
+      36
+    ],
+    [
+      "growth",
+      2141.798,
+      34
+    ],
+    [
+      "local_money",
+      2479.263,
+      34
+    ],
+    [
+      "local_single",
+      2488.643,
+      34
+    ],
+    [
+      "local_avg",
+      2556.191,
+      34
+    ],
+    [
+      "unemployment",
+      2562.358,
+      34
+    ],
+    [
+      "local_gap",
+      2631.345,
+      34
+    ]
+  ]
+}

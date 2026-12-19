@@ -1,0 +1,95 @@
+{
+  "start": "2026-05-01",
+  "as_of": "2026-10-31",
+  "snapshots": {
+    "notice_revision": 7659926017216566459,
+    "notice_location": 3604608815077802967,
+    "package_revision": 9197855423406081496,
+    "notice_lot": 3844585801203192253,
+    "opening_revision": 4620510003619304024,
+    "opening_phase": 1949251261512034653,
+    "opening_submission": 7309031126162642440,
+    "opening_lot_submission": 3240486328948323515,
+    "result_revision": 4577728139447988446,
+    "award_lot": 6589089784434973786,
+    "award_contractor": 3393829771057955658
+  },
+  "frames": {
+    "fact_selection_round": {
+      "n": 60194,
+      "unique_keys": 60194,
+      "opened": 52703,
+      "matched": 45993,
+      "complete": 44427,
+      "success": 42725,
+      "no_open": 831,
+      "conflicts": 0,
+      "cancelled": 1118,
+      "partial": 1565,
+      "unknown": 6472,
+      "waiting": 7483,
+      "invalid": 0
+    },
+    "fact_award": {
+      "n": 116910,
+      "unique_keys": 116910,
+      "won": 106810,
+      "outliers": 10,
+      "unmatched_scope": 0,
+      "missing_scope": 0,
+      "missing_package": 6385,
+      "priced": 97389,
+      "vnd": "258537812299674.776500",
+      "invalid": 0
+    },
+    "fact_bid_submission": {
+      "n": 272050,
+      "unique_keys": 272050,
+      "won": 105897,
+      "lost": 29513,
+      "pending": 97540,
+      "unknown": 39100,
+      "invalid": 0
+    },
+    "vw_package_participation": {
+      "n": 112031,
+      "unique_keys": 112031,
+      "won": 56136,
+      "lost": 25470
+    },
+    "fact_bidding_competition": {
+      "n": 52703,
+      "unique_keys": 52703,
+      "conflicts": 0,
+      "incomplete": 3012,
+      "unresolved": 0,
+      "total_bidders": 67104,
+      "unknown": 3012,
+      "eligible": 40092,
+      "single_bidder": 25547,
+      "invalid": 0
+    },
+    "fact_savings": {
+      "n": 116910,
+      "unique_keys": 116910,
+      "comparable": 33197,
+      "currency_missing": 5844,
+      "missing_prior": 2,
+      "invalid": 0
+    },
+    "vw_savings_package_round": {
+      "n": 31373,
+      "unique_keys": 31373,
+      "baseline": "213915864997204.220000",
+      "awarded": "205358689393081.192000",
+      "delta": "8557175604123.028000",
+      "negative": 639,
+      "invalid": 0
+    },
+    "vw_award_recipient": {
+      "n": 106783,
+      "unique_keys": 106783,
+      "invalid": 0
+    }
+  }
+}

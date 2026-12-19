@@ -1,0 +1,30 @@
+{
+  "after_cutoff": {
+    "bid_opening": 6,
+    "contract_performance": 2,
+    "contractor_result": 2,
+    "khlcnt": 2,
+    "notify_contractor": 2,
+    "project": 4
+  },
+  "changed_or_missing": {},
+  "extra_files": 0,
+  "files": 13661,
+  "gold_unchanged": true,
+  "pointers": 10608,
+  "roots": {
+    "bronze": [
+      "bronze/nso",
+      "bronze/vneps"
+    ],
+    "gold": [
+      "gold/shadow_r5_recovery",
+      "gold/shadow_v4_ytd"
+    ],
+    "silver": [
+      "silver/shadow_nso",
+      "silver/shadow_vneps"
+    ]
+  },
+  "unmapped_or_changed_files": 0
+}

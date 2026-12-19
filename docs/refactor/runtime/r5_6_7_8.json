@@ -1,0 +1,571 @@
+{
+  "date": "2026-12-19",
+  "scope": "shadow diagnostic, pinned R0 inputs; not current Bronze",
+  "cutoff": "2026-10-31",
+  "pins": {
+    "plan_revision": 3675229737812987655,
+    "package_revision": 9197855423406081496,
+    "package_location": 2254692868309985497,
+    "result_revision": 4577728139447988446,
+    "award_lot": 6589089784434973786,
+    "award_contractor": 3393829771057955658,
+    "notice_revision": 7659926017216566459,
+    "notice_location": 3604608815077802967,
+    "notice_lot": 3844585801203192253,
+    "opening_revision": 4620510003619304024,
+    "opening_phase": 1949251261512034653,
+    "opening_submission": 7309031126162642440,
+    "opening_lot_submission": 3240486328948323515
+  },
+  "coverage_2026": [
+    {
+      "resource": "bid_opening",
+      "days": "304",
+      "empty": "9",
+      "records": "80402",
+      "matched": "255",
+      "skipped": "0",
+      "stale_nonempty": "49"
+    },
+    {
+      "resource": "contractor_result",
+      "days": "304",
+      "empty": "0",
+      "records": "580800",
+      "matched": "303",
+      "skipped": "0",
+      "stale_nonempty": "1"
+    },
+    {
+      "resource": "contract_performance",
+      "days": "304",
+      "empty": "3",
+      "records": "88130",
+      "matched": "304",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "khlcnt",
+      "days": "304",
+      "empty": "0",
+      "records": "1128627",
+      "matched": "304",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "notify_contractor",
+      "days": "304",
+      "empty": "9",
+      "records": "99122",
+      "matched": "304",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "project",
+      "days": "304",
+      "empty": "2",
+      "records": "81813",
+      "matched": "304",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    }
+  ],
+  "coverage_2023_through_oct2026": [
+    {
+      "resource": "bid_opening",
+      "days": "1400",
+      "empty": "31",
+      "records": "553905",
+      "matched": "1350",
+      "skipped": "0",
+      "stale_nonempty": "50"
+    },
+    {
+      "resource": "contractor_result",
+      "days": "1400",
+      "empty": "0",
+      "records": "2002831",
+      "matched": "1399",
+      "skipped": "0",
+      "stale_nonempty": "1"
+    },
+    {
+      "resource": "contract_performance",
+      "days": "1400",
+      "empty": "521",
+      "records": "158620",
+      "matched": "1400",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "khlcnt",
+      "days": "1400",
+      "empty": "0",
+      "records": "4150348",
+      "matched": "1400",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "notify_contractor",
+      "days": "1400",
+      "empty": "31",
+      "records": "600928",
+      "matched": "1400",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    },
+    {
+      "resource": "project",
+      "days": "1400",
+      "empty": "8",
+      "records": "291560",
+      "matched": "1400",
+      "skipped": "0",
+      "stale_nonempty": "0"
+    }
+  ],
+  "stale_2026": [
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-03-23",
+      "record_count": "293",
+      "status": "PUBLISHED",
+      "old_rows": "293"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-05-14",
+      "record_count": "360",
+      "status": "PUBLISHED",
+      "old_rows": "360"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-07-03",
+      "record_count": "440",
+      "status": "PUBLISHED",
+      "old_rows": "440"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-07-27",
+      "record_count": "379",
+      "status": "PUBLISHED",
+      "old_rows": "379"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-07-29",
+      "record_count": "413",
+      "status": "PUBLISHED",
+      "old_rows": "413"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-07-31",
+      "record_count": "521",
+      "status": "PUBLISHED",
+      "old_rows": "521"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-03",
+      "record_count": "465",
+      "status": "PUBLISHED",
+      "old_rows": "465"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-06",
+      "record_count": "413",
+      "status": "PUBLISHED",
+      "old_rows": "413"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-19",
+      "record_count": "491",
+      "status": "PUBLISHED",
+      "old_rows": "491"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-20",
+      "record_count": "451",
+      "status": "PUBLISHED",
+      "old_rows": "451"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-22",
+      "record_count": "330",
+      "status": "PUBLISHED",
+      "old_rows": "329"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-25",
+      "record_count": "475",
+      "status": "PUBLISHED",
+      "old_rows": "475"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-27",
+      "record_count": "492",
+      "status": "PUBLISHED",
+      "old_rows": "492"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-08-28",
+      "record_count": "853",
+      "status": "PUBLISHED",
+      "old_rows": "853"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-08",
+      "record_count": "468",
+      "status": "PUBLISHED",
+      "old_rows": "468"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-09",
+      "record_count": "441",
+      "status": "PUBLISHED",
+      "old_rows": "441"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-10",
+      "record_count": "404",
+      "status": "PUBLISHED",
+      "old_rows": "402"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-12",
+      "record_count": "145",
+      "status": "PUBLISHED",
+      "old_rows": "145"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-15",
+      "record_count": "363",
+      "status": "PUBLISHED",
+      "old_rows": "363"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-16",
+      "record_count": "291",
+      "status": "PUBLISHED",
+      "old_rows": "291"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-17",
+      "record_count": "390",
+      "status": "PUBLISHED",
+      "old_rows": "390"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-21",
+      "record_count": "282",
+      "status": "PUBLISHED",
+      "old_rows": "282"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-22",
+      "record_count": "300",
+      "status": "PUBLISHED",
+      "old_rows": "300"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-23",
+      "record_count": "274",
+      "status": "PUBLISHED",
+      "old_rows": "274"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-24",
+      "record_count": "289",
+      "status": "PUBLISHED",
+      "old_rows": "289"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-25",
+      "record_count": "345",
+      "status": "PUBLISHED",
+      "old_rows": "345"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-09-26",
+      "record_count": "102",
+      "status": "PUBLISHED",
+      "old_rows": "102"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-02",
+      "record_count": "310",
+      "status": "PUBLISHED",
+      "old_rows": "309"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-03",
+      "record_count": "79",
+      "status": "PUBLISHED",
+      "old_rows": "79"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-05",
+      "record_count": "288",
+      "status": "PUBLISHED",
+      "old_rows": "287"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-07",
+      "record_count": "315",
+      "status": "PUBLISHED",
+      "old_rows": "314"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-08",
+      "record_count": "278",
+      "status": "PUBLISHED",
+      "old_rows": "276"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-09",
+      "record_count": "327",
+      "status": "PUBLISHED",
+      "old_rows": "326"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-13",
+      "record_count": "326",
+      "status": "PUBLISHED",
+      "old_rows": "318"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-14",
+      "record_count": "325",
+      "status": "PUBLISHED",
+      "old_rows": "315"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-15",
+      "record_count": "303",
+      "status": "PUBLISHED",
+      "old_rows": "293"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-17",
+      "record_count": "130",
+      "status": "PUBLISHED",
+      "old_rows": "127"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-18",
+      "record_count": "30",
+      "status": "PUBLISHED",
+      "old_rows": "29"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-20",
+      "record_count": "304",
+      "status": "PUBLISHED",
+      "old_rows": "244"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-21",
+      "record_count": "337",
+      "status": "PUBLISHED",
+      "old_rows": "250"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-22",
+      "record_count": "288",
+      "status": "PUBLISHED",
+      "old_rows": "214"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-24",
+      "record_count": "87",
+      "status": "PUBLISHED",
+      "old_rows": "57"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-25",
+      "record_count": "32",
+      "status": "PUBLISHED",
+      "old_rows": "15"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-26",
+      "record_count": "340",
+      "status": "PUBLISHED",
+      "old_rows": "255"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-27",
+      "record_count": "312",
+      "status": "PUBLISHED",
+      "old_rows": "204"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-28",
+      "record_count": "372",
+      "status": "PUBLISHED",
+      "old_rows": "201"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-29",
+      "record_count": "315",
+      "status": "PUBLISHED",
+      "old_rows": "31"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-30",
+      "record_count": "396",
+      "status": "PUBLISHED",
+      "old_rows": "24"
+    },
+    {
+      "resource": "bid_opening",
+      "source_date": "2026-10-31",
+      "record_count": "108",
+      "status": "PUBLISHED",
+      "old_rows": "107"
+    },
+    {
+      "resource": "contractor_result",
+      "source_date": "2026-10-31",
+      "record_count": "965",
+      "status": "FAILED",
+      "old_rows": ""
+    }
+  ],
+  "annual_awards_r0": {
+    "2026": {
+      "days": 304,
+      "award_vnd": "764792358816113.364700"
+    },
+    "2023": {
+      "days": 365,
+      "award_vnd": "571150356162513.012200"
+    },
+    "2024": {
+      "days": 366,
+      "award_vnd": "645295452904998.860500"
+    },
+    "2025": {
+      "days": 365,
+      "award_vnd": "823306185868762.586100"
+    }
+  },
+  "checks": [
+    "YTD_OK 764792358816113.364700 -18.623395529674934",
+    "FAULT_OK pre-commit FAILED, post-commit PUBLISHED, retry NO_OP",
+    "RESTORE_OK four tables, corrected month, partial refresh blocked, rollback",
+    "RECOVERY_OK shadow_v4_restored 5.11",
+    "V4_OK {'shadow_v4.v4_bidder_cohort': 2573095387413785531, 'shadow_v4.v4_country_month': 7059901991790516394, 'shadow_v4.v4_country_year': 2025207598286215165, 'shadow_v4.v4_province_year': 8782205998790718952} {'shadow_v4.v4_bidder_cohort': 7307438642037619187, 'shadow_v4.v4_country_month': 6816336118296020467, 'shadow_v4.v4_country_year': 6672611221184206439, 'shadow_v4.v4_province_year': 2520910647366593283} NO_OP, rollback 68 -> 136",
+    "SUPERSET_V4_OK 150 chart queries, 2 releases + preview, 34 provinces",
+    "DAGSTER_GUARDS_OK 5600",
+    "K3S_COPY 51 51 49097497",
+    "K3S_APPLICATION app-20261218173650-0000",
+    "K3S_OK contractor_result 1 965 [965, 1] 34.69 697fa2acd93bf4509c0f09d1dba0a6cf7c4c5393958eaed817614592bbc6f9ab",
+    "K3S_OK bid_opening 50 16685 [16685, 50] 40.04 694a11b5f14b48ca10cf06800b88bd1cb403f27988f2644ae4b4b274acf869fd",
+    "BIDDER_YTD_OK 56327 45837",
+    "YTD_REVIEW_OK 138",
+    "REVIEW_OK {'country_year': 4, 'province_year': 136, 'country_month': 46, 'bidder_cohort': 10}",
+    "603 passed, 73 deselected, 42 warnings in 15.44s",
+    "8 passed in 36.24s",
+    "0 errors, 0 warnings, 0 informations"
+  ],
+  "counts": {
+    "country_year": 4,
+    "country_month": 46,
+    "province_year": 136,
+    "bidder_cohort": 10
+  },
+  "october_ytd": [
+    {
+      "observation_year": 2025,
+      "award_vnd_ytd": "645206600747505.888700",
+      "plans_ytd": 264963,
+      "notices_ytd": 100909,
+      "award_vnd_ytd_yoy": 37.26291687438541,
+      "plans_ytd_yoy": 9.487485692326128,
+      "notices_ytd_yoy": -31.41321044546851
+    },
+    {
+      "observation_year": 2026,
+      "award_vnd_ytd": "764792358816113.364700",
+      "plans_ytd": 368511,
+      "notices_ytd": 86270,
+      "award_vnd_ytd_yoy": 18.534490801870447,
+      "plans_ytd_yoy": 39.08017345818095,
+      "notices_ytd_yoy": -14.507130186603773
+    }
+  ],
+  "sha256": {
+    "backup.zip": "b3d6be3a4f1a1ceec4cfe19c8d319ec34f903e92c10af10a2df0195aaa821b22",
+    "preview.zip": "836cd06b9eb83830dc42b7ad1aefbf619d4144b474a046c3488ffa82b6786da1",
+    "new.zip": "a764a93ec61855221d9f1227abd6a954701d363190dcdfa9e1bd0b1f7a883d53",
+    "data.zip": "1081c808248641451e56cf7954fa6bcd68f060f34bc1dbb4c4ee699709810016"
+  },
+  "conflict_diagnostic": [
+    [
+      2024,
+      4,
+      "11819130000.000000"
+    ],
+    [
+      2025,
+      18,
+      "3726809200.000000"
+    ]
+  ],
+  "status": {
+    "shadow": "PASS tested scopes",
+    "full_dagster_with_corrected_silver": "BLOCKED",
+    "multi_node": "BLOCKED",
+    "R6": "NO_GO"
+  }
+}

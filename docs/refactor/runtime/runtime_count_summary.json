@@ -1,0 +1,834 @@
+{
+  "completed_at_vietnam": "2026-12-17T09:25:36+07:00",
+  "counts": {
+    "gold_spark.dim_currency": {
+      "status": "PASS",
+      "snapshot_id": "2253439766570351224",
+      "row_total": 4,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022522_00003_2ea87",
+          "sql": "SELECT CAST(\"currency_key\" AS VARCHAR), count(*) FROM \"lake\".\"gold_spark\".\"dim_currency\" FOR VERSION AS OF 2253439766570351224 GROUP BY 1 ORDER BY 1",
+          "row_total": 4
+        }
+      ]
+    },
+    "gold_spark.dim_date": {
+      "status": "PASS",
+      "snapshot_id": "8697036459743859302",
+      "row_total": 5432,
+      "queries": [
+        {
+          "date_role": "date_key",
+          "dimensions": [],
+          "query_id": "20261217_022522_00004_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"date_key\") AS VARCHAR), count(*), CAST(min(\"date_key\") AS VARCHAR), CAST(max(\"date_key\") AS VARCHAR), count(DISTINCT \"date_key\") FROM \"lake\".\"gold_spark\".\"dim_date\" FOR VERSION AS OF 8697036459743859302 GROUP BY 1 ORDER BY 1",
+          "row_total": 5432
+        }
+      ]
+    },
+    "gold_spark.dim_duration_metric": {
+      "status": "PASS",
+      "snapshot_id": "4039312427859588548",
+      "row_total": 7,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022522_00005_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_duration_metric\" FOR VERSION AS OF 4039312427859588548",
+          "row_total": 7
+        }
+      ]
+    },
+    "gold_spark.dim_geography": {
+      "status": "PASS",
+      "snapshot_id": "7349920285807814816",
+      "row_total": 65,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022523_00006_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_geography\" FOR VERSION AS OF 7349920285807814816",
+          "row_total": 65
+        }
+      ]
+    },
+    "gold_spark.dim_party": {
+      "status": "PASS",
+      "snapshot_id": "3592794218182784686",
+      "row_total": 470805,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022523_00007_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_party\" FOR VERSION AS OF 3592794218182784686",
+          "row_total": 470805
+        }
+      ]
+    },
+    "gold_spark.dim_procurement_method": {
+      "status": "PASS",
+      "snapshot_id": "4031509626483690329",
+      "row_total": 428,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022523_00008_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_procurement_method\" FOR VERSION AS OF 4031509626483690329",
+          "row_total": 428
+        }
+      ]
+    },
+    "gold_spark.dim_progress_status": {
+      "status": "PASS",
+      "snapshot_id": "1659954253184287947",
+      "row_total": 4,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022523_00009_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_progress_status\" FOR VERSION AS OF 1659954253184287947",
+          "row_total": 4
+        }
+      ]
+    },
+    "gold_spark.dim_sector": {
+      "status": "PASS",
+      "snapshot_id": "2195913975628661163",
+      "row_total": 7,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022523_00010_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark\".\"dim_sector\" FOR VERSION AS OF 2195913975628661163",
+          "row_total": 7
+        }
+      ]
+    },
+    "gold_spark.dim_value_band": {
+      "status": "PASS",
+      "snapshot_id": "9144130799263289066",
+      "row_total": 7,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022523_00011_2ea87",
+          "sql": "SELECT CAST(\"currency_key\" AS VARCHAR), count(*) FROM \"lake\".\"gold_spark\".\"dim_value_band\" FOR VERSION AS OF 9144130799263289066 GROUP BY 1 ORDER BY 1",
+          "row_total": 7
+        }
+      ]
+    },
+    "gold_spark.fact_award_daily": {
+      "status": "PASS",
+      "snapshot_id": "5611745386823242181",
+      "row_total": 538780,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022523_00012_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_award_daily\" FOR VERSION AS OF 5611745386823242181 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 538780
+        }
+      ]
+    },
+    "gold_spark.fact_bidding_competition_daily": {
+      "status": "PASS",
+      "snapshot_id": "5842137760790364510",
+      "row_total": 334628,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [],
+          "query_id": "20261217_022523_00013_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_bidding_competition_daily\" FOR VERSION AS OF 5842137760790364510 GROUP BY 1 ORDER BY 1",
+          "row_total": 334628
+        }
+      ]
+    },
+    "gold_spark.fact_demand_daily": {
+      "status": "PASS",
+      "snapshot_id": "9144578265713572756",
+      "row_total": 578592,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022524_00014_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_demand_daily\" FOR VERSION AS OF 9144578265713572756 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 578592
+        }
+      ]
+    },
+    "gold_spark.fact_duration_daily": {
+      "status": "PASS",
+      "snapshot_id": "4176832499035372134",
+      "row_total": 214002,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [],
+          "query_id": "20261217_022524_00015_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_duration_daily\" FOR VERSION AS OF 4176832499035372134 GROUP BY 1 ORDER BY 1",
+          "row_total": 214002
+        }
+      ]
+    },
+    "gold_spark.fact_notice_daily": {
+      "status": "PASS",
+      "snapshot_id": "5701272139484209070",
+      "row_total": 294189,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [],
+          "query_id": "20261217_022524_00016_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_notice_daily\" FOR VERSION AS OF 5701272139484209070 GROUP BY 1 ORDER BY 1",
+          "row_total": 294189
+        }
+      ]
+    },
+    "gold_spark.fact_savings_daily": {
+      "status": "PASS",
+      "snapshot_id": "7748079464054661549",
+      "row_total": 732299,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022524_00017_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_savings_daily\" FOR VERSION AS OF 7748079464054661549 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 732299
+        }
+      ]
+    },
+    "gold_spark.fact_status_daily": {
+      "status": "PASS",
+      "snapshot_id": "7588414641678363311",
+      "row_total": 21,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [],
+          "query_id": "20261217_022525_00018_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_status_daily\" FOR VERSION AS OF 7588414641678363311 GROUP BY 1 ORDER BY 1",
+          "row_total": 21
+        }
+      ]
+    },
+    "gold_spark.fact_supplier_daily": {
+      "status": "PASS",
+      "snapshot_id": "4018388481492193258",
+      "row_total": 2023007,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022525_00019_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark\".\"fact_supplier_daily\" FOR VERSION AS OF 4018388481492193258 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 2023007
+        }
+      ]
+    },
+    "gold_spark_core.bridge_location": {
+      "status": "PASS",
+      "snapshot_id": "8666162683298285037",
+      "row_total": 21164,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022525_00020_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark_core\".\"bridge_location\" FOR VERSION AS OF 8666162683298285037",
+          "row_total": 21164
+        }
+      ]
+    },
+    "gold_spark_core.bridge_party_member": {
+      "status": "PASS",
+      "snapshot_id": "1963840698333249376",
+      "row_total": 201206,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022525_00021_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark_core\".\"bridge_party_member\" FOR VERSION AS OF 1963840698333249376",
+          "row_total": 201206
+        }
+      ]
+    },
+    "gold_spark_core.dim_package": {
+      "status": "PASS",
+      "snapshot_id": "7712956842433199273",
+      "row_total": 3048201,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022526_00022_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark_core\".\"dim_package\" FOR VERSION AS OF 7712956842433199273",
+          "row_total": 3048201
+        }
+      ]
+    },
+    "gold_spark_core.dim_scope": {
+      "status": "PASS",
+      "snapshot_id": "3285351823147668877",
+      "row_total": 6818761,
+      "queries": [
+        {
+          "date_role": null,
+          "dimensions": [],
+          "query_id": "20261217_022526_00023_2ea87",
+          "sql": "SELECT count(*) FROM \"lake\".\"gold_spark_core\".\"dim_scope\" FOR VERSION AS OF 3285351823147668877",
+          "row_total": 6818761
+        }
+      ]
+    },
+    "gold_spark_core.fact_award": {
+      "status": "PASS",
+      "snapshot_id": "7159239047090787333",
+      "row_total": 3769515,
+      "queries": [
+        {
+          "date_role": "award_published_date_key",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022526_00024_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"award_published_date_key\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"award_published_date_key\") AS VARCHAR), CAST(max(\"award_published_date_key\") AS VARCHAR), count(DISTINCT \"award_published_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_award\" FOR VERSION AS OF 7159239047090787333 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3769515
+        }
+      ]
+    },
+    "gold_spark_core.fact_bidding_competition": {
+      "status": "PASS",
+      "snapshot_id": "2561483416837899713",
+      "row_total": 603811,
+      "queries": [
+        {
+          "date_role": "report_date",
+          "dimensions": [],
+          "query_id": "20261217_022526_00025_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"report_date\") AS VARCHAR), count(*), CAST(min(\"report_date\") AS VARCHAR), CAST(max(\"report_date\") AS VARCHAR), count(DISTINCT \"report_date\") FROM \"lake\".\"gold_spark_core\".\"fact_bidding_competition\" FOR VERSION AS OF 2561483416837899713 GROUP BY 1 ORDER BY 1",
+          "row_total": 603811
+        }
+      ]
+    },
+    "gold_spark_core.fact_procurement_demand": {
+      "status": "PASS",
+      "snapshot_id": "2279591099159579736",
+      "row_total": 3043602,
+      "queries": [
+        {
+          "date_role": "package_published_date_key",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022527_00026_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"package_published_date_key\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"package_published_date_key\") AS VARCHAR), CAST(max(\"package_published_date_key\") AS VARCHAR), count(DISTINCT \"package_published_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_procurement_demand\" FOR VERSION AS OF 2279591099159579736 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3043602
+        }
+      ]
+    },
+    "gold_spark_core.fact_savings": {
+      "status": "PASS",
+      "snapshot_id": "3813672989461242278",
+      "row_total": 3770560,
+      "queries": [
+        {
+          "date_role": "comparison_date_key",
+          "dimensions": [
+            "currency_key"
+          ],
+          "query_id": "20261217_022527_00027_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"comparison_date_key\") AS VARCHAR), CAST(\"currency_key\" AS VARCHAR), count(*), CAST(min(\"comparison_date_key\") AS VARCHAR), CAST(max(\"comparison_date_key\") AS VARCHAR), count(DISTINCT \"comparison_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_savings\" FOR VERSION AS OF 3813672989461242278 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3770560
+        }
+      ]
+    },
+    "gold_spark_core.fact_selection_round": {
+      "status": "PASS",
+      "snapshot_id": "1630655575814448988",
+      "row_total": 656790,
+      "queries": [
+        {
+          "date_role": "first_notice_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022528_00028_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"first_notice_date_key\") AS VARCHAR), count(*), CAST(min(\"first_notice_date_key\") AS VARCHAR), CAST(max(\"first_notice_date_key\") AS VARCHAR), count(DISTINCT \"first_notice_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        },
+        {
+          "date_role": "close_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022528_00030_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"close_date_key\") AS VARCHAR), count(*), CAST(min(\"close_date_key\") AS VARCHAR), CAST(max(\"close_date_key\") AS VARCHAR), count(DISTINCT \"close_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        },
+        {
+          "date_role": "first_award_published_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022529_00032_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"first_award_published_date_key\") AS VARCHAR), count(*), CAST(min(\"first_award_published_date_key\") AS VARCHAR), CAST(max(\"first_award_published_date_key\") AS VARCHAR), count(DISTINCT \"first_award_published_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        },
+        {
+          "date_role": "complete_award_published_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022530_00034_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"complete_award_published_date_key\") AS VARCHAR), count(*), CAST(min(\"complete_award_published_date_key\") AS VARCHAR), CAST(max(\"complete_award_published_date_key\") AS VARCHAR), count(DISTINCT \"complete_award_published_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        },
+        {
+          "date_role": "actual_open_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022530_00036_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"actual_open_date_key\") AS VARCHAR), count(*), CAST(min(\"actual_open_date_key\") AS VARCHAR), CAST(max(\"actual_open_date_key\") AS VARCHAR), count(DISTINCT \"actual_open_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        },
+        {
+          "date_role": "contract_complete_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022531_00038_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"contract_complete_date_key\") AS VARCHAR), count(*), CAST(min(\"contract_complete_date_key\") AS VARCHAR), CAST(max(\"contract_complete_date_key\") AS VARCHAR), count(DISTINCT \"contract_complete_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_selection_round\" FOR VERSION AS OF 1630655575814448988 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        }
+      ]
+    },
+    "gold_spark_core.fact_tender_notice": {
+      "status": "PASS",
+      "snapshot_id": "100295434718050012",
+      "row_total": 656790,
+      "queries": [
+        {
+          "date_role": "published_date_key",
+          "dimensions": [],
+          "query_id": "20261217_022528_00029_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"published_date_key\") AS VARCHAR), count(*), CAST(min(\"published_date_key\") AS VARCHAR), CAST(max(\"published_date_key\") AS VARCHAR), count(DISTINCT \"published_date_key\") FROM \"lake\".\"gold_spark_core\".\"fact_tender_notice\" FOR VERSION AS OF 100295434718050012 GROUP BY 1 ORDER BY 1",
+          "row_total": 656790
+        }
+      ]
+    },
+    "silver_spark.award_contractor": {
+      "status": "PASS",
+      "snapshot_id": "3393829771057955658",
+      "row_total": 3557738,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022529_00031_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"award_contractor\" FOR VERSION AS OF 3393829771057955658 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3557738
+        }
+      ]
+    },
+    "silver_spark.award_lot": {
+      "status": "PASS",
+      "snapshot_id": "6589089784434973786",
+      "row_total": 3766103,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022529_00033_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"award_lot\" FOR VERSION AS OF 6589089784434973786 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3766103
+        }
+      ]
+    },
+    "silver_spark.contract_performance_revision": {
+      "status": "PASS",
+      "snapshot_id": "6491546452837928019",
+      "row_total": 79292,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022530_00035_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"contract_performance_revision\" FOR VERSION AS OF 6491546452837928019 GROUP BY 1 ORDER BY 1",
+          "row_total": 79292
+        }
+      ]
+    },
+    "silver_spark.contract_revision": {
+      "status": "PASS",
+      "snapshot_id": "7387430752890854350",
+      "row_total": 79734,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022530_00037_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"contract_revision\" FOR VERSION AS OF 7387430752890854350 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 79734
+        }
+      ]
+    },
+    "silver_spark.notice_location": {
+      "status": "PASS",
+      "snapshot_id": "3604608815077802967",
+      "row_total": 706871,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022531_00039_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"notice_location\" FOR VERSION AS OF 3604608815077802967 GROUP BY 1 ORDER BY 1",
+          "row_total": 706871
+        }
+      ]
+    },
+    "silver_spark.notice_lot": {
+      "status": "PASS",
+      "snapshot_id": "3844585801203192253",
+      "row_total": 2335349,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022531_00040_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"notice_lot\" FOR VERSION AS OF 3844585801203192253 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 2335349
+        }
+      ]
+    },
+    "silver_spark.notice_reoffer_submission": {
+      "status": "PASS",
+      "snapshot_id": "606155681002994540",
+      "row_total": 345307,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022531_00041_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"notice_reoffer_submission\" FOR VERSION AS OF 606155681002994540 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 345307
+        }
+      ]
+    },
+    "silver_spark.notice_revision": {
+      "status": "PASS",
+      "snapshot_id": "7659926017216566459",
+      "row_total": 656790,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022531_00042_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"notice_revision\" FOR VERSION AS OF 7659926017216566459 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 656790
+        }
+      ]
+    },
+    "silver_spark.opening_lot_submission": {
+      "status": "PASS",
+      "snapshot_id": "3240486328948323515",
+      "row_total": 3518914,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022531_00043_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"opening_lot_submission\" FOR VERSION AS OF 3240486328948323515 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3518914
+        }
+      ]
+    },
+    "silver_spark.opening_phase": {
+      "status": "PASS",
+      "snapshot_id": "1949251261512034653",
+      "row_total": 688253,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022532_00044_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"opening_phase\" FOR VERSION AS OF 1949251261512034653 GROUP BY 1 ORDER BY 1",
+          "row_total": 688253
+        }
+      ]
+    },
+    "silver_spark.opening_revision": {
+      "status": "PASS",
+      "snapshot_id": "4620510003619304024",
+      "row_total": 603808,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022532_00045_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"opening_revision\" FOR VERSION AS OF 4620510003619304024 GROUP BY 1 ORDER BY 1",
+          "row_total": 603808
+        }
+      ]
+    },
+    "silver_spark.opening_submission": {
+      "status": "PASS",
+      "snapshot_id": "7309031126162642440",
+      "row_total": 1553773,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022533_00046_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"opening_submission\" FOR VERSION AS OF 7309031126162642440 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 1553773
+        }
+      ]
+    },
+    "silver_spark.package_location": {
+      "status": "PASS",
+      "snapshot_id": "2254692868309985497",
+      "row_total": 3114103,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022533_00047_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"package_location\" FOR VERSION AS OF 2254692868309985497 GROUP BY 1 ORDER BY 1",
+          "row_total": 3114103
+        }
+      ]
+    },
+    "silver_spark.package_lot": {
+      "status": "PASS",
+      "snapshot_id": "5010230141949559081",
+      "row_total": 5002833,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022533_00048_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"package_lot\" FOR VERSION AS OF 5010230141949559081 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 5002833
+        }
+      ]
+    },
+    "silver_spark.package_revision": {
+      "status": "PASS",
+      "snapshot_id": "9197855423406081496",
+      "row_total": 3043602,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022533_00049_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"package_revision\" FOR VERSION AS OF 9197855423406081496 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 3043602
+        }
+      ]
+    },
+    "silver_spark.plan_revision": {
+      "status": "PASS",
+      "snapshot_id": "3675229737812987655",
+      "row_total": 1394942,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022534_00050_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"plan_revision\" FOR VERSION AS OF 3675229737812987655 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 1394942
+        }
+      ]
+    },
+    "silver_spark.project_location": {
+      "status": "PASS",
+      "snapshot_id": "7982853563570363854",
+      "row_total": 337009,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [],
+          "query_id": "20261217_022534_00051_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"project_location\" FOR VERSION AS OF 7982853563570363854 GROUP BY 1 ORDER BY 1",
+          "row_total": 337009
+        }
+      ]
+    },
+    "silver_spark.project_revision": {
+      "status": "PASS",
+      "snapshot_id": "4968190315437650137",
+      "row_total": 323365,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022535_00052_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"project_revision\" FOR VERSION AS OF 4968190315437650137 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 323365
+        }
+      ]
+    },
+    "silver_spark.result_revision": {
+      "status": "PASS",
+      "snapshot_id": "4577728139447988446",
+      "row_total": 2085194,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "currency"
+          ],
+          "query_id": "20261217_022535_00053_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"currency\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"result_revision\" FOR VERSION AS OF 4577728139447988446 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 2085194
+        }
+      ]
+    },
+    "silver_spark.silver_dq_issues": {
+      "status": "PASS",
+      "snapshot_id": "2439589985474208170",
+      "row_total": 105487,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "resource"
+          ],
+          "query_id": "20261217_022535_00054_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"resource\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"silver_dq_issues\" FOR VERSION AS OF 2439589985474208170 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 105487
+        }
+      ]
+    },
+    "silver_spark.silver_quarantine": {
+      "status": "PASS",
+      "snapshot_id": "19862934172390874",
+      "row_total": 23,
+      "queries": [
+        {
+          "date_role": "source_date",
+          "dimensions": [
+            "resource"
+          ],
+          "query_id": "20261217_022535_00055_2ea87",
+          "sql": "SELECT CAST(date_trunc('month', \"source_date\") AS VARCHAR), CAST(\"resource\" AS VARCHAR), count(*), CAST(min(\"source_date\") AS VARCHAR), CAST(max(\"source_date\") AS VARCHAR), count(DISTINCT \"source_date\") FROM \"lake\".\"silver_spark\".\"silver_quarantine\" FOR VERSION AS OF 19862934172390874 GROUP BY 1, 2 ORDER BY 1, 2",
+          "row_total": 23
+        }
+      ]
+    }
+  },
+  "silver_revision_cardinality": {
+    "contract_performance_revision": {
+      "revision_ids": 79292,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 79292,
+      "snapshot_id": "6491546452837928019",
+      "query_id": "20261217_022614_00061_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"contract_performance_revision\" FOR VERSION AS OF 6491546452837928019\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "contract_revision": {
+      "revision_ids": 79665,
+      "revisions_across_days": 69,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 79734,
+      "snapshot_id": "7387430752890854350",
+      "query_id": "20261217_022613_00060_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"contract_revision\" FOR VERSION AS OF 7387430752890854350\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "notice_revision": {
+      "revision_ids": 656790,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 656790,
+      "snapshot_id": "7659926017216566459",
+      "query_id": "20261217_022611_00059_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"notice_revision\" FOR VERSION AS OF 7659926017216566459\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "opening_revision": {
+      "revision_ids": 603808,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 603808,
+      "snapshot_id": "4620510003619304024",
+      "query_id": "20261217_022614_00063_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"opening_revision\" FOR VERSION AS OF 4620510003619304024\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "package_revision": {
+      "revision_ids": 3043602,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 3043602,
+      "snapshot_id": "9197855423406081496",
+      "query_id": "20261217_022610_00058_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"package_revision\" FOR VERSION AS OF 9197855423406081496\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "plan_revision": {
+      "revision_ids": 1394942,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 1394942,
+      "snapshot_id": "3675229737812987655",
+      "query_id": "20261217_022608_00056_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"plan_revision\" FOR VERSION AS OF 3675229737812987655\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "project_revision": {
+      "revision_ids": 323365,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 323365,
+      "snapshot_id": "4968190315437650137",
+      "query_id": "20261217_022608_00057_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"project_revision\" FOR VERSION AS OF 4968190315437650137\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    },
+    "result_revision": {
+      "revision_ids": 2085194,
+      "revisions_across_days": 0,
+      "duplicate_observation_pairs": 0,
+      "total_rows": 2085194,
+      "snapshot_id": "4577728139447988446",
+      "query_id": "20261217_022614_00062_2ea87",
+      "sql": "WITH observations AS (\n            SELECT revision_id, source_date, count(*) AS n\n            FROM lake.silver_spark.\"result_revision\" FOR VERSION AS OF 4577728139447988446\n            GROUP BY revision_id, source_date\n        ),\n        revisions AS (\n            SELECT revision_id, sum(n) AS total_rows, count(*) AS observation_days,\n                   count_if(n > 1) AS duplicate_observation_pairs\n            FROM observations\n            GROUP BY revision_id\n        )\n        SELECT count(*) AS revision_ids, count_if(observation_days > 1) AS across_days,\n               coalesce(sum(duplicate_observation_pairs),0) AS duplicate_observation_pairs,\n               coalesce(sum(total_rows),0) AS total_rows\n        FROM revisions"
+    }
+  }
+}

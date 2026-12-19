@@ -1,0 +1,2408 @@
+{
+  "baseline_git_head": "f64570d1cc52d28005798c05d777e6ba1cfb3181",
+  "provenance": "Declared contracts are from Git source; only runtime values are observed.",
+  "runtime": {
+    "postgres": {
+      "server_version": "17.11 (Debian 17.11-1.pgdg13+2)",
+      "control_tables": {
+        "bronze_meta.partitions": {
+          "exists": true,
+          "columns": [
+            {
+              "column_name": "id",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "source",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "resource",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "source_date",
+              "data_type": "date",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "current_commit_id",
+              "data_type": "uuid",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "created_at",
+              "data_type": "timestamp with time zone",
+              "is_nullable": "NO",
+              "column_default": "CURRENT_TIMESTAMP"
+            }
+          ]
+        },
+        "bronze_meta.commits": {
+          "exists": true,
+          "columns": [
+            {
+              "column_name": "id",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "partition_id",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "attempt_id",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "parent_commit_id",
+              "data_type": "uuid",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "data_version",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "record_count",
+              "data_type": "bigint",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "file_count",
+              "data_type": "integer",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "verification",
+              "data_type": "jsonb",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "committed_at",
+              "data_type": "timestamp with time zone",
+              "is_nullable": "NO",
+              "column_default": "CURRENT_TIMESTAMP"
+            }
+          ]
+        },
+        "bronze_meta.commit_files": {
+          "exists": true,
+          "columns": [
+            {
+              "column_name": "commit_id",
+              "data_type": "uuid",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "file_number",
+              "data_type": "integer",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "table_name",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "bucket",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "object_key",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "row_count",
+              "data_type": "bigint",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "size_bytes",
+              "data_type": "bigint",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "sha256",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "schema_version",
+              "data_type": "integer",
+              "is_nullable": "NO",
+              "column_default": null
+            }
+          ]
+        },
+        "silver_spark_meta.receipts": {
+          "exists": true,
+          "columns": [
+            {
+              "column_name": "namespace",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "resource",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "source_date",
+              "data_type": "date",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "input_commit_id",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "transform_version",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "batch_id",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "status",
+              "data_type": "character varying",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "snapshot_map_json",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": "'{}'::text"
+            },
+            {
+              "column_name": "metrics_json",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": "'{}'::text"
+            },
+            {
+              "column_name": "error_message",
+              "data_type": "text",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "updated_at",
+              "data_type": "timestamp with time zone",
+              "is_nullable": "NO",
+              "column_default": "now()"
+            }
+          ]
+        },
+        "gold_spark_meta.runs": {
+          "exists": true,
+          "columns": [
+            {
+              "column_name": "run_id",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "gold_namespace",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "core_namespace",
+              "data_type": "text",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "silver_namespace",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "mode",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "event_start",
+              "data_type": "date",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "event_end",
+              "data_type": "date",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "observation_day",
+              "data_type": "date",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "status",
+              "data_type": "text",
+              "is_nullable": "NO",
+              "column_default": null
+            },
+            {
+              "column_name": "silver_snapshots_json",
+              "data_type": "text",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "table_counts_json",
+              "data_type": "text",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "wall_s",
+              "data_type": "double precision",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "error_message",
+              "data_type": "text",
+              "is_nullable": "YES",
+              "column_default": null
+            },
+            {
+              "column_name": "created_at",
+              "data_type": "timestamp with time zone",
+              "is_nullable": "NO",
+              "column_default": "now()"
+            },
+            {
+              "column_name": "updated_at",
+              "data_type": "timestamp with time zone",
+              "is_nullable": "NO",
+              "column_default": "now()"
+            }
+          ]
+        }
+      }
+    },
+    "trino_version": "476",
+    "iceberg_catalog": {
+      "status": "PASS",
+      "rest_catalog": "HTTP 200 after starting existing object-storage container",
+      "trino_catalog": "SHOW SCHEMAS FROM lake and snapshot-pinned SELECTs succeeded",
+      "prior_trino_catalog_error": "GENERIC_INTERNAL_ERROR",
+      "physical_tables_in_scope": 48,
+      "catalog_metadata": "runtime/runtime_catalog.json",
+      "snapshot_counts": "runtime/runtime_count_summary.json",
+      "counts_by_month_date_role_resource_or_currency": "runtime/runtime_scope_counts.csv",
+      "watermarks_and_receipts": "runtime/runtime_watermark_check.json"
+    },
+    "pyspark_local": "4.0.0",
+    "iceberg_test_jar": "1.10.0",
+    "python_local": "3.14.10",
+    "runtime_check_date": "2026-12-17"
+  },
+  "declarations": {
+    "defaults": {
+      "catalog": "lake",
+      "silver": "silver_spark",
+      "core": "gold_spark_core",
+      "mart": "gold_spark"
+    },
+    "profiles": {
+      "silver": {
+        "partition": "months(source_date)",
+        "format-version": "2",
+        "write.wap.enabled": "true",
+        "write.delete.mode": "merge-on-read",
+        "write.update.mode": "merge-on-read",
+        "write.merge.mode": "merge-on-read"
+      },
+      "core": {
+        "partition": null,
+        "format-version": "2",
+        "write.wap.enabled": "true",
+        "write.format.default": "parquet",
+        "write.parquet.compression-codec": "zstd",
+        "write.delete.mode": "merge-on-read",
+        "write.update.mode": "merge-on-read",
+        "write.merge.mode": "merge-on-read"
+      },
+      "mart": {
+        "partition": "months(report_date) for facts; none for dimensions",
+        "format-version": "2",
+        "write.wap.enabled": "true",
+        "write.format.default": "parquet",
+        "write.parquet.compression-codec": "zstd"
+      }
+    },
+    "bronze_spark_reader_schema": {
+      "type": "struct",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "string",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "source_id",
+          "type": "string",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "source_version",
+          "type": "string",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "source_date",
+          "type": "date",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "run_id",
+          "type": "string",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "ingested_at",
+          "type": "timestamp",
+          "nullable": true,
+          "metadata": {}
+        },
+        {
+          "name": "content_hash",
+          "type": "string",
+          "nullable": true,
+          "metadata": {}
+        }
+      ]
+    },
+    "bronze_source_parsers": {
+      "project": {
+        "bronze_resource": "project",
+        "bronze_tables": [
+          "project_detail"
+        ],
+        "transform_version": "spark_project_v2",
+        "payload_parser_schemas": {
+          "PROJECT_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.project.schema.PROJECT_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "projectDTO",
+              "id",
+              "no",
+              "name",
+              "pversion",
+              "version",
+              "investorCode",
+              "investorName",
+              "investTotal",
+              "investTotalUnit",
+              "investUnit",
+              "decisionNo",
+              "decisionDate",
+              "publicDate",
+              "provCode",
+              "provName",
+              "districtCode",
+              "districtName",
+              "plocation",
+              "status"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.project.transform.transform_project",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "invalid_money_warn",
+          "unknown_currency_warn",
+          "invalid_date_order_warn"
+        ]
+      },
+      "khlcnt": {
+        "bronze_resource": "khlcnt",
+        "bronze_tables": [
+          "khlcnt_plan_detail",
+          "khlcnt_bid_package_detail"
+        ],
+        "transform_version": "spark_khlcnt_v2",
+        "payload_parser_schemas": {
+          "PLAN_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.khlcnt.schema.PLAN_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "bidPoBidpPlanProjectDetailView"
+            ]
+          },
+          "PACKAGE_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.khlcnt.schema.PACKAGE_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "id",
+              "bidNo",
+              "bidName",
+              "planId",
+              "planNo",
+              "bidPrice",
+              "bidPriceUnit",
+              "processApply",
+              "bidField",
+              "bidForm",
+              "bidMode",
+              "capitalDetail",
+              "ctype",
+              "cperiod",
+              "cperiodUnit",
+              "isDomestic",
+              "isInternet",
+              "bidStartUnit",
+              "bidStartYear",
+              "bidStartQuarter",
+              "bidStartMonth",
+              "createdDate",
+              "originalCreateDate",
+              "exchangeDate",
+              "bidLocation",
+              "bidpBidLotList"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.khlcnt.transform.transform_khlcnt",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "invalid_money_warn",
+          "unknown_currency_warn"
+        ]
+      },
+      "notice": {
+        "bronze_resource": "notify_contractor",
+        "bronze_tables": [
+          "notify_contractor_standard_detail",
+          "notify_contractor_vk_adb_detail",
+          "notify_contractor_reoffer_detail"
+        ],
+        "transform_version": "spark_notice_v1",
+        "payload_parser_schemas": {
+          "NOTICE_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.notice.schema.NOTICE_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "id",
+              "notifyNo",
+              "notifyVersion",
+              "reofferNo",
+              "reofferVersion",
+              "statusReoffer",
+              "bidId",
+              "bidNo",
+              "bidName",
+              "planNo",
+              "planName",
+              "planType",
+              "projectName",
+              "procuringEntityCode",
+              "procuringEntityName",
+              "investorCode",
+              "investorName",
+              "capitalDetail",
+              "processApply",
+              "investField",
+              "bidForm",
+              "bidMode",
+              "notifyType",
+              "status",
+              "bidPrice",
+              "bidPriceUnit",
+              "bidEstimatePrice",
+              "bidEstimatePriceUnit",
+              "guaranteeValue",
+              "bidGuaranteeValue",
+              "bidGuaranteeUnit",
+              "priceInit",
+              "priceStep",
+              "reofferPriceUnit",
+              "feeValue",
+              "contractType",
+              "cType",
+              "contractPeriod",
+              "cPeriod",
+              "contractPeriodUnit",
+              "cPeriodUnit",
+              "bidValidityPeriod",
+              "bidValidityPeriodUnit",
+              "guaranteeForm",
+              "bidGuaranteeForm",
+              "isInternet",
+              "isDomestic",
+              "isMultiLot",
+              "isPrequalification",
+              "publicDate",
+              "originalPublicDate",
+              "bidOpenDate",
+              "bidCloseDate",
+              "reofferOpenDate",
+              "reofferCloseDate",
+              "planDecisionDate",
+              "cancelDate",
+              "cancelDecisionDate",
+              "cancelReason",
+              "cancelDecisionNo",
+              "lotDTOList",
+              "bidoNotifyContractorM",
+              "bidoNotifyContractorP",
+              "bidNoContractorResponse",
+              "bidpPlanDetail",
+              "bidDetail",
+              "bidoBidStatus",
+              "bidpBidLocationList",
+              "lsBidpBidLocationDTO",
+              "contractorsResult",
+              "contractorsResultAll"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.notice.transform.transform_notice",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "invalid_money_warn",
+          "unknown_currency_warn"
+        ]
+      },
+      "contract_performance": {
+        "bronze_resource": "contract_performance",
+        "bronze_tables": [
+          "contract_detail",
+          "contract_performance_detail"
+        ],
+        "transform_version": "spark_contract_perf_v1",
+        "payload_parser_schemas": {
+          "CONTRACT_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.contract_performance.schema.CONTRACT_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "contract"
+            ]
+          },
+          "PERFORMANCE_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.contract_performance.schema.PERFORMANCE_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "performance",
+              "resolution"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.contract_performance.transform.transform_contract_performance",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "invalid_money_warn"
+        ]
+      },
+      "contractor_result": {
+        "bronze_resource": "contractor_result",
+        "bronze_tables": [
+          "contractor_result_detail"
+        ],
+        "transform_version": "spark_contractor_result_v1",
+        "payload_parser_schemas": {
+          "RESULT_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.contractor_result.schema.RESULT_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "bideContractorInputResultDTO",
+              "id",
+              "resultVersion",
+              "notifyNo",
+              "notifyVersion",
+              "bidId",
+              "bidNo",
+              "planNo",
+              "bidName",
+              "procuringEntityCode",
+              "procuringEntityName",
+              "investorCode",
+              "investorName",
+              "decisionNo",
+              "decisionDate",
+              "decisionAgency",
+              "bidPriceUnit",
+              "bidEstimatePriceUnit",
+              "publicDate",
+              "status",
+              "lotResultDTO"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.contractor_result.transform.transform_contractor_result",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "consortium_ambiguity_warn",
+          "suspect_decision_date_warn"
+        ]
+      },
+      "bid_opening": {
+        "bronze_resource": "bid_opening",
+        "bronze_tables": [
+          "bid_opening_detail"
+        ],
+        "transform_version": "spark_bid_opening_v1",
+        "payload_parser_schemas": {
+          "BID_OPENING_PAYLOAD_SCHEMA": {
+            "source": "procurement.silver.resources.bid_opening.schema.BID_OPENING_PAYLOAD_SCHEMA",
+            "top_level_fields": [
+              "notify",
+              "roundmng",
+              "cancellation_notice",
+              "bid_open",
+              "bid_open_technical",
+              "bid_open_financial",
+              "lot_open_detail",
+              "lot_open_detail_technical",
+              "lot_open_detail_financial",
+              "opening_out",
+              "opening_out_technical",
+              "opening_out_financial",
+              "opening_adb_wb"
+            ]
+          }
+        },
+        "transform": "procurement.silver.resources.bid_opening.transform.transform_bid_opening",
+        "inline_rules": [
+          "quarantine_rate_below_5pct",
+          "warn_rows_monitor"
+        ]
+      }
+    },
+    "silver": {
+      "project_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_id STRING",
+          "source_version STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "project_no STRING",
+          "title STRING",
+          "investor_code STRING",
+          "investor_name STRING",
+          "total_investment DECIMAL(38, 6)",
+          "currency STRING",
+          "decision_no STRING",
+          "decision_date DATE",
+          "public_date DATE",
+          "public_date_raw STRING",
+          "prov_code STRING",
+          "district_code STRING",
+          "status_raw STRING",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "project"
+        ],
+        "read_by_gold": false,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "project_location": {
+        "columns": [
+          "location_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "ordinal INT NOT NULL",
+          "province_code STRING",
+          "province_name STRING",
+          "district_code STRING",
+          "district_name STRING",
+          "ward_code STRING",
+          "ward_name STRING",
+          "location_name STRING"
+        ],
+        "resource_writers": [
+          "project"
+        ],
+        "read_by_gold": false
+      },
+      "silver_dq_issues": {
+        "columns": [
+          "issue_id STRING NOT NULL",
+          "resource STRING NOT NULL",
+          "table_name STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "field_name STRING NOT NULL",
+          "issue_code STRING NOT NULL",
+          "severity STRING NOT NULL",
+          "raw_value STRING"
+        ],
+        "resource_writers": [
+          "project",
+          "khlcnt",
+          "notice",
+          "contract_performance",
+          "contractor_result",
+          "bid_opening"
+        ],
+        "read_by_gold": false
+      },
+      "silver_quarantine": {
+        "columns": [
+          "quarantine_id STRING NOT NULL",
+          "resource STRING NOT NULL",
+          "bronze_table STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "source_id STRING",
+          "run_id STRING",
+          "content_hash STRING",
+          "reason STRING NOT NULL",
+          "raw_payload STRING"
+        ],
+        "resource_writers": [
+          "project",
+          "khlcnt",
+          "notice",
+          "contract_performance",
+          "contractor_result",
+          "bid_opening"
+        ],
+        "read_by_gold": false
+      },
+      "plan_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_id STRING",
+          "source_version STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "plan_no STRING",
+          "title STRING",
+          "investor_name STRING",
+          "project_id STRING",
+          "project_no STRING",
+          "plan_type STRING",
+          "total_investment DECIMAL(38, 6)",
+          "currency STRING",
+          "decision_date DATE",
+          "decision_no STRING",
+          "decision_agency STRING",
+          "bid_pack INT",
+          "location STRING",
+          "public_date DATE",
+          "status_raw STRING",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "khlcnt"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "package_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_id STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "package_no STRING",
+          "title STRING",
+          "plan_no STRING",
+          "plan_id STRING",
+          "bid_price DECIMAL(38, 6)",
+          "currency STRING",
+          "process_apply STRING",
+          "bid_field STRING",
+          "bid_form STRING",
+          "bid_mode STRING",
+          "capital_detail STRING",
+          "contract_type STRING",
+          "execution_period INT",
+          "execution_period_unit STRING",
+          "is_domestic BOOLEAN",
+          "is_internet BOOLEAN",
+          "bid_start_unit STRING",
+          "bid_start_year INT",
+          "bid_start_quarter STRING",
+          "bid_start_month INT",
+          "public_date DATE",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "khlcnt"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "package_location": {
+        "columns": [
+          "location_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "location_ordinal INT NOT NULL",
+          "province_code STRING",
+          "province_name STRING",
+          "district_code STRING",
+          "district_name STRING",
+          "ward_code STRING",
+          "ward_name STRING"
+        ],
+        "resource_writers": [
+          "khlcnt"
+        ],
+        "read_by_gold": true
+      },
+      "package_lot": {
+        "columns": [
+          "lot_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "source_lot_id STRING",
+          "lot_ordinal INT NOT NULL",
+          "lot_no STRING",
+          "lot_name STRING",
+          "lot_price DECIMAL(38, 6)",
+          "currency STRING",
+          "medicine_code STRING",
+          "quantity DECIMAL(38, 6)",
+          "uom STRING",
+          "planned_unit_price DECIMAL(38, 6)"
+        ],
+        "resource_writers": [
+          "khlcnt"
+        ],
+        "read_by_gold": false
+      },
+      "notice_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_family STRING NOT NULL",
+          "source_document_id STRING",
+          "source_version STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "notify_no STRING",
+          "notify_version STRING",
+          "reoffer_no STRING",
+          "reoffer_version STRING",
+          "package_id STRING",
+          "package_no STRING",
+          "plan_id STRING",
+          "plan_no STRING",
+          "plan_name STRING",
+          "plan_type_raw STRING",
+          "project_name STRING",
+          "title STRING",
+          "procuring_entity_code STRING",
+          "procuring_entity_name STRING",
+          "investor_code STRING",
+          "investor_name STRING",
+          "process_apply_raw STRING",
+          "bid_field STRING",
+          "bid_form STRING",
+          "bid_mode STRING",
+          "notification_type STRING",
+          "status_raw STRING",
+          "bid_price DECIMAL(38, 6)",
+          "currency STRING",
+          "estimate_price DECIMAL(38, 6)",
+          "estimate_currency STRING",
+          "guarantee_amount DECIMAL(38, 6)",
+          "guarantee_currency STRING",
+          "guarantee_form STRING",
+          "initial_price DECIMAL(38, 6)",
+          "price_step DECIMAL(38, 6)",
+          "reoffer_currency STRING",
+          "fee_amount DECIMAL(38, 6)",
+          "contract_type STRING",
+          "contract_duration_raw STRING",
+          "contract_duration_unit STRING",
+          "is_internet BOOLEAN",
+          "is_domestic BOOLEAN",
+          "is_multi_lot BOOLEAN",
+          "is_prequalification BOOLEAN",
+          "public_date DATE",
+          "published_at TIMESTAMP",
+          "original_published_at TIMESTAMP",
+          "bid_open_date TIMESTAMP",
+          "bid_close_date TIMESTAMP",
+          "plan_decision_date DATE",
+          "cancelled_at TIMESTAMP",
+          "cancel_decision_date DATE",
+          "cancel_reason STRING",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "notice"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "notice_lot": {
+        "columns": [
+          "lot_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "ordinal INT NOT NULL",
+          "source_lot_id STRING",
+          "lot_no STRING",
+          "lot_name STRING",
+          "lot_price DECIMAL(38, 6)",
+          "estimate_price DECIMAL(38, 6)",
+          "currency STRING",
+          "guarantee_amount DECIMAL(38, 6)",
+          "contract_duration_raw STRING",
+          "contract_duration_unit STRING",
+          "notify_id STRING",
+          "notify_no STRING"
+        ],
+        "resource_writers": [
+          "notice"
+        ],
+        "read_by_gold": false
+      },
+      "notice_location": {
+        "columns": [
+          "location_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "source_list STRING NOT NULL",
+          "ordinal INT NOT NULL",
+          "province_code STRING",
+          "province_name STRING",
+          "district_code STRING",
+          "district_name STRING",
+          "ward_code STRING",
+          "ward_name STRING"
+        ],
+        "resource_writers": [
+          "notice"
+        ],
+        "read_by_gold": true
+      },
+      "notice_reoffer_submission": {
+        "columns": [
+          "submission_row_id STRING NOT NULL",
+          "revision_id STRING NOT NULL",
+          "source_date DATE NOT NULL",
+          "source_list STRING NOT NULL",
+          "ordinal INT NOT NULL",
+          "submission_id STRING",
+          "reoffer_id STRING",
+          "lot_no STRING",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "venture_code STRING",
+          "venture_name STRING",
+          "times_raw STRING",
+          "price DECIMAL(38, 6)",
+          "final_price DECIMAL(38, 6)",
+          "currency STRING",
+          "offered_at TIMESTAMP",
+          "is_newest BOOLEAN"
+        ],
+        "resource_writers": [
+          "notice"
+        ],
+        "read_by_gold": false
+      },
+      "contract_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_contract_id STRING",
+          "source_version STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "contract_code STRING",
+          "contract_no STRING",
+          "contract_version STRING",
+          "contract_name STRING",
+          "package_name STRING",
+          "investor_code STRING",
+          "investor_name STRING",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "price_after_tax DECIMAL(38, 6)",
+          "currency STRING",
+          "notice_source_id STRING",
+          "notice_no STRING",
+          "notice_version STRING",
+          "result_source_id STRING",
+          "result_version STRING",
+          "signed_date DATE",
+          "effective_date DATE",
+          "public_date DATE",
+          "published_at_raw STRING",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "contract_performance"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "contract_performance_revision": {
+        "columns": [
+          "revision_id STRING NOT NULL",
+          "entity_id STRING NOT NULL",
+          "source_evaluation_id STRING",
+          "source_version STRING",
+          "source_date DATE NOT NULL",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "evaluation_no STRING",
+          "evaluation_version STRING",
+          "contract_code STRING",
+          "contract_version STRING",
+          "investor_code STRING",
+          "investor_name STRING",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "progress_status_code STRING",
+          "quality_status_code STRING",
+          "is_completed BOOLEAN",
+          "public_date DATE",
+          "planned_completion_date DATE",
+          "actual_completion_date DATE",
+          "adjusted_completion_date DATE",
+          "published_at_raw STRING",
+          "dq_status STRING NOT NULL"
+        ],
+        "resource_writers": [
+          "contract_performance"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "result_revision": {
+        "columns": [
+          "revision_id STRING",
+          "entity_id STRING",
+          "result_id STRING",
+          "result_version STRING",
+          "source_version STRING",
+          "source_date DATE",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "notify_no STRING",
+          "notify_version STRING",
+          "business_number STRING",
+          "bid_id STRING",
+          "package_no STRING",
+          "plan_no STRING",
+          "title STRING",
+          "procuring_entity_code STRING",
+          "procuring_entity_name STRING",
+          "investor_code STRING",
+          "investor_name STRING",
+          "decision_no STRING",
+          "decision_date DATE",
+          "decision_agency STRING",
+          "total_winning_price DECIMAL(38, 6)",
+          "currency STRING",
+          "public_date DATE",
+          "status_raw STRING",
+          "dq_status STRING"
+        ],
+        "resource_writers": [
+          "contractor_result"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "award_lot": {
+        "columns": [
+          "award_lot_id STRING",
+          "revision_id STRING",
+          "source_date DATE",
+          "ordinal INT",
+          "source_lot_id STRING",
+          "lot_no STRING",
+          "lot_name STRING",
+          "lot_price DECIMAL(38, 6)",
+          "winning_price DECIMAL(38, 6)",
+          "currency STRING",
+          "winning_code STRING",
+          "status STRING"
+        ],
+        "resource_writers": [
+          "contractor_result"
+        ],
+        "read_by_gold": true
+      },
+      "award_contractor": {
+        "columns": [
+          "award_contractor_id STRING",
+          "award_lot_id STRING",
+          "revision_id STRING",
+          "source_date DATE",
+          "ordinal INT",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "tax_code STRING",
+          "country STRING",
+          "is_consortium BOOLEAN",
+          "venture_code STRING",
+          "venture_name STRING",
+          "role STRING",
+          "awarded_price DECIMAL(38, 6)",
+          "bid_result INT",
+          "price_source STRING",
+          "currency STRING"
+        ],
+        "resource_writers": [
+          "contractor_result"
+        ],
+        "read_by_gold": true
+      },
+      "opening_revision": {
+        "columns": [
+          "revision_id STRING",
+          "entity_id STRING",
+          "notify_no STRING",
+          "notify_version STRING",
+          "source_version STRING",
+          "source_date DATE",
+          "ingested_at TIMESTAMP",
+          "run_id STRING",
+          "content_hash STRING",
+          "business_number STRING",
+          "title STRING",
+          "process_apply STRING",
+          "bid_form STRING",
+          "bid_mode STRING",
+          "package_no STRING",
+          "package_id STRING",
+          "opening_shape STRING",
+          "is_multi_lot BOOLEAN",
+          "scheduled_open_date TIMESTAMP",
+          "technical_open_date TIMESTAMP",
+          "financial_open_date TIMESTAMP",
+          "actual_open_date TIMESTAMP",
+          "cancel_date TIMESTAMP",
+          "cancel_decision_date DATE",
+          "cancel_decision_no STRING",
+          "cancel_reason STRING",
+          "collection_status STRING",
+          "total_bidders INT",
+          "public_date DATE",
+          "status_raw STRING",
+          "dq_status STRING"
+        ],
+        "resource_writers": [
+          "bid_opening"
+        ],
+        "read_by_gold": true,
+        "gate_key_in_batch_dates": "revision_id"
+      },
+      "opening_phase": {
+        "columns": [
+          "phase_id STRING",
+          "revision_id STRING",
+          "source_date DATE",
+          "phase STRING",
+          "source_path STRING",
+          "opened_at TIMESTAMP",
+          "reported_contractor_count INT",
+          "submission_shape STRING"
+        ],
+        "resource_writers": [
+          "bid_opening"
+        ],
+        "read_by_gold": false
+      },
+      "opening_submission": {
+        "columns": [
+          "submission_id STRING",
+          "revision_id STRING",
+          "source_date DATE",
+          "ordinal INT",
+          "source_submission_id STRING",
+          "phase STRING",
+          "lot_no STRING",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "venture_code STRING",
+          "venture_name STRING",
+          "bid_price DECIMAL(38, 6)",
+          "currency STRING",
+          "discount_rate DECIMAL(10, 4)",
+          "final_bid_price DECIMAL(38, 6)",
+          "tech_result STRING",
+          "tech_score DECIMAL(18, 6)",
+          "submission_time TIMESTAMP"
+        ],
+        "resource_writers": [
+          "bid_opening"
+        ],
+        "read_by_gold": true
+      },
+      "opening_lot_submission": {
+        "columns": [
+          "lot_submission_id STRING",
+          "revision_id STRING",
+          "submission_id STRING",
+          "source_date DATE",
+          "phase STRING",
+          "source_lot_id STRING",
+          "bid_no STRING",
+          "lot_no STRING",
+          "lot_name STRING",
+          "contractor_code STRING",
+          "contractor_name STRING",
+          "lot_price DECIMAL(38, 6)",
+          "lot_final_price DECIMAL(38, 6)",
+          "discount_rate DECIMAL(10, 4)",
+          "currency STRING",
+          "passed_yn BOOLEAN",
+          "tech_score DECIMAL(18, 6)",
+          "evaluation_price DECIMAL(38, 6)",
+          "evaluation_rank INT"
+        ],
+        "resource_writers": [
+          "bid_opening"
+        ],
+        "read_by_gold": false
+      }
+    },
+    "gold_core": {
+      "fact_procurement_demand": {
+        "columns": [
+          "release_id STRING",
+          "package_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "package_value_band_key STRING",
+          "investor_party_key STRING",
+          "procurer_party_key STRING",
+          "currency_key STRING",
+          "package_published_date_key DATE",
+          "plan_published_date_key DATE",
+          "planned_start_from DATE",
+          "planned_start_to DATE",
+          "planned_start_precision STRING",
+          "reporting_geography_key STRING",
+          "location_set_key STRING",
+          "planned_package_amount DECIMAL(38,6)",
+          "is_amount_eligible BOOLEAN",
+          "notice_observation_state STRING",
+          "award_observation_state STRING",
+          "relationship_state STRING",
+          "plan_business_id STRING",
+          "project_business_id STRING",
+          "evidence_set_key STRING",
+          "created_at TIMESTAMP"
+        ],
+        "merge_keys": [
+          "package_key"
+        ],
+        "incremental_mart_date_roles": [
+          "package_published_date_key"
+        ],
+        "dagster_dependencies": [
+          "silver_plan_revision",
+          "silver_package_revision",
+          "silver_package_location"
+        ]
+      },
+      "fact_tender_notice": {
+        "columns": [
+          "release_id STRING",
+          "notice_business_key STRING",
+          "package_key STRING",
+          "scope_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "package_value_band_key STRING",
+          "investor_party_key STRING",
+          "procurer_party_key STRING",
+          "published_date_key DATE",
+          "published_at TIMESTAMP",
+          "close_date_key DATE",
+          "close_at TIMESTAMP",
+          "original_published_at TIMESTAMP",
+          "preparation_basis STRING",
+          "notice_budget_amount DECIMAL(38,6)",
+          "notice_currency_key STRING",
+          "initial_reoffer_amount DECIMAL(38,6)",
+          "reoffer_currency_key STRING",
+          "guarantee_amount DECIMAL(38,6)",
+          "guarantee_currency_key STRING",
+          "guarantee_form STRING",
+          "contract_duration_value BIGINT",
+          "contract_duration_unit STRING",
+          "contract_duration_raw STRING",
+          "preparation_hours DECIMAL(38,6)",
+          "is_preparation_eligible BOOLEAN",
+          "is_guarantee_eligible BOOLEAN",
+          "round_business_key STRING",
+          "notice_family STRING",
+          "cancellation_state STRING",
+          "cancel_date_key DATE",
+          "cancel_reason_raw STRING",
+          "cancel_reason_category STRING",
+          "reporting_geography_key STRING",
+          "location_set_key STRING",
+          "evidence_set_key STRING",
+          "created_at TIMESTAMP"
+        ],
+        "merge_keys": [
+          "notice_business_key"
+        ],
+        "incremental_mart_date_roles": [
+          "published_date_key"
+        ],
+        "dagster_dependencies": [
+          "silver_notice_revision",
+          "silver_notice_location",
+          "silver_package_revision"
+        ]
+      },
+      "fact_award": {
+        "columns": [
+          "release_id STRING",
+          "award_business_key STRING",
+          "scope_key STRING",
+          "package_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "package_value_band_key STRING",
+          "investor_party_key STRING",
+          "procurer_party_key STRING",
+          "currency_key STRING",
+          "award_published_date_key DATE",
+          "award_decision_date_key DATE",
+          "award_amount DECIMAL(38,6)",
+          "award_state STRING",
+          "is_amount_eligible BOOLEAN",
+          "round_business_key STRING",
+          "recipient_set_key STRING",
+          "recipient_allocation_state STRING",
+          "reporting_geography_key STRING",
+          "location_set_key STRING",
+          "evidence_set_key STRING",
+          "created_at TIMESTAMP"
+        ],
+        "merge_keys": [
+          "award_business_key"
+        ],
+        "incremental_mart_date_roles": [
+          "award_published_date_key"
+        ],
+        "dagster_dependencies": [
+          "silver_result_revision",
+          "silver_award_lot",
+          "silver_award_contractor",
+          "silver_contract_revision",
+          "silver_contract_performance_revision"
+        ]
+      },
+      "fact_savings": {
+        "columns": [
+          "release_id STRING",
+          "comparison_scope_key STRING",
+          "package_key STRING",
+          "scope_key STRING",
+          "round_business_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "package_value_band_key STRING",
+          "investor_party_key STRING",
+          "procurer_party_key STRING",
+          "currency_key STRING",
+          "reporting_geography_key STRING",
+          "location_set_key STRING",
+          "comparison_date_key DATE",
+          "baseline_date_key DATE",
+          "first_award_published_date_key DATE",
+          "last_award_published_date_key DATE",
+          "baseline_amount DECIMAL(38,6)",
+          "baseline_currency_key STRING",
+          "award_amount DECIMAL(38,6)",
+          "descriptive_difference_amount DECIMAL(38,6)",
+          "is_descriptive_eligible BOOLEAN",
+          "descriptive_exclusion_reason STRING",
+          "descriptive_basis STRING",
+          "verified_saving_amount DECIMAL(38,6)",
+          "is_verified_comparable BOOLEAN",
+          "verified_exclusion_reason STRING",
+          "tax_basis_state STRING",
+          "saving_amount DECIMAL(38,6)",
+          "is_comparable BOOLEAN",
+          "primary_exclusion_reason STRING",
+          "baseline_basis STRING",
+          "baseline_revision_ref STRING",
+          "baseline_evidence_set_key STRING",
+          "award_evidence_set_key STRING",
+          "comparison_rule_version STRING",
+          "award_state STRING",
+          "scope_completeness STRING",
+          "is_baseline_valid BOOLEAN",
+          "evidence_set_key STRING",
+          "created_at TIMESTAMP",
+          "contract_amount DECIMAL(38,6)",
+          "contract_saving_amount DECIMAL(38,6)",
+          "is_contract_eligible BOOLEAN"
+        ],
+        "merge_keys": [
+          "comparison_scope_key"
+        ],
+        "incremental_mart_date_roles": [
+          "comparison_date_key"
+        ],
+        "dagster_dependencies": [
+          "silver_package_revision",
+          "silver_result_revision",
+          "silver_award_lot"
+        ]
+      },
+      "fact_selection_round": {
+        "columns": [
+          "release_id STRING",
+          "round_business_key STRING",
+          "package_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "package_value_band_key STRING",
+          "investor_party_key STRING",
+          "procurer_party_key STRING",
+          "reporting_geography_key STRING",
+          "location_set_key STRING",
+          "plan_reference_date_key DATE",
+          "first_notice_date_key DATE",
+          "close_date_key DATE",
+          "first_notice_at TIMESTAMP",
+          "close_at TIMESTAMP",
+          "first_award_decision_date_key DATE",
+          "complete_award_decision_date_key DATE",
+          "first_award_published_date_key DATE",
+          "complete_award_published_date_key DATE",
+          "cancel_date_key DATE",
+          "plan_to_notice_days BIGINT",
+          "is_plan_to_notice_eligible BOOLEAN",
+          "notice_to_close_hours DECIMAL(38,6)",
+          "is_notice_to_close_eligible BOOLEAN",
+          "close_to_first_award_days BIGINT",
+          "is_close_to_first_award_eligible BOOLEAN",
+          "close_to_complete_award_days BIGINT",
+          "is_close_to_complete_award_eligible BOOLEAN",
+          "planned_start_from DATE",
+          "planned_start_to DATE",
+          "start_timing_status STRING",
+          "round_state STRING",
+          "award_completion_state STRING",
+          "cancellation_state STRING",
+          "cancel_reason_raw STRING",
+          "cancel_reason_category STRING",
+          "evidence_set_key STRING",
+          "created_at TIMESTAMP",
+          "actual_open_date_key DATE",
+          "actual_open_at TIMESTAMP",
+          "close_to_open_hours DECIMAL(38,6)",
+          "is_close_to_open_eligible BOOLEAN",
+          "open_to_award_days BIGINT",
+          "is_open_to_award_eligible BOOLEAN",
+          "planned_to_actual_delay_days BIGINT",
+          "is_delay_eligible BOOLEAN",
+          "contract_complete_date_key DATE"
+        ],
+        "merge_keys": [
+          "round_business_key"
+        ],
+        "incremental_mart_date_roles": [
+          "first_notice_date_key",
+          "close_date_key",
+          "first_award_published_date_key",
+          "complete_award_published_date_key",
+          "actual_open_date_key",
+          "contract_complete_date_key"
+        ],
+        "dagster_dependencies": [
+          "silver_notice_revision",
+          "silver_opening_revision",
+          "silver_result_revision",
+          "silver_contract_revision"
+        ]
+      },
+      "fact_bidding_competition": {
+        "columns": [
+          "release_id STRING",
+          "opening_key STRING",
+          "package_key STRING",
+          "round_business_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "value_band_key STRING",
+          "opening_count BIGINT",
+          "total_bidders BIGINT",
+          "single_bidder_count BIGINT",
+          "multi_bidder_count BIGINT",
+          "tech_passed_count BIGINT",
+          "tech_failed_count BIGINT",
+          "discounted_bidder_count BIGINT",
+          "total_bid_amount DECIMAL(38,6)",
+          "total_discount_amount DECIMAL(38,6)",
+          "total_final_bid_amount DECIMAL(38,6)",
+          "created_at TIMESTAMP"
+        ],
+        "merge_keys": [
+          "opening_key"
+        ],
+        "incremental_mart_date_roles": [
+          "report_date"
+        ],
+        "dagster_dependencies": [
+          "silver_opening_revision",
+          "silver_opening_submission",
+          "silver_notice_revision"
+        ]
+      },
+      "dim_package": {
+        "columns": [
+          "release_id STRING",
+          "package_key STRING",
+          "package_no STRING",
+          "package_name STRING",
+          "plan_id STRING",
+          "plan_no STRING",
+          "project_id STRING",
+          "project_no STRING",
+          "source_id STRING",
+          "source_revision_id STRING",
+          "source_version STRING",
+          "resolution_state STRING"
+        ],
+        "merge_keys": [
+          "package_key"
+        ],
+        "incremental_mart_date_roles": [],
+        "dagster_dependencies": [
+          "silver_package_revision",
+          "silver_plan_revision",
+          "silver_project_revision"
+        ]
+      },
+      "dim_scope": {
+        "columns": [
+          "release_id STRING",
+          "scope_key STRING",
+          "package_key STRING",
+          "scope_type STRING",
+          "lot_no STRING",
+          "lot_name STRING",
+          "source_lot_id STRING",
+          "resolution_state STRING"
+        ],
+        "merge_keys": [
+          "scope_key"
+        ],
+        "incremental_mart_date_roles": [],
+        "dagster_dependencies": [
+          "silver_package_revision",
+          "silver_notice_revision",
+          "silver_result_revision"
+        ]
+      },
+      "bridge_location": {
+        "columns": [
+          "release_id STRING",
+          "location_set_key STRING",
+          "geography_key STRING",
+          "location_type STRING",
+          "attribution_weight DECIMAL(10,4)"
+        ],
+        "merge_keys": [
+          "location_set_key",
+          "geography_key",
+          "location_type"
+        ],
+        "incremental_mart_date_roles": [],
+        "dagster_dependencies": [
+          "silver_package_location",
+          "silver_notice_location",
+          "silver_project_location"
+        ]
+      },
+      "bridge_party_member": {
+        "columns": [
+          "release_id STRING",
+          "party_key STRING",
+          "member_party_key STRING",
+          "member_role STRING",
+          "member_tax_code STRING",
+          "member_name STRING"
+        ],
+        "merge_keys": [
+          "party_key",
+          "member_party_key"
+        ],
+        "incremental_mart_date_roles": [],
+        "dagster_dependencies": [
+          "silver_award_contractor",
+          "silver_opening_submission"
+        ]
+      }
+    },
+    "gold_mart": {
+      "fact_demand_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "value_band_key STRING",
+          "currency_key STRING",
+          "package_count BIGINT",
+          "eligible_amount_count BIGINT",
+          "planned_amount_sum DECIMAL(38,6)"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "value_band_key": "FK",
+          "currency_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_procurement_demand",
+          "gold_core_dim_package",
+          "gold_core_bridge_location"
+        ]
+      },
+      "dim_date": {
+        "columns": [
+          "date_key DATE",
+          "year INT",
+          "quarter INT",
+          "month INT",
+          "day INT",
+          "day_of_week INT",
+          "is_weekend BOOLEAN",
+          "year_quarter STRING",
+          "year_month STRING",
+          "iso_year INT",
+          "iso_week INT",
+          "week_start_date DATE"
+        ],
+        "declared_column_roles": {
+          "date_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_dim_package"
+        ]
+      },
+      "dim_sector": {
+        "columns": [
+          "sector_key STRING",
+          "taxonomy_version STRING",
+          "sector_code STRING",
+          "sector_name STRING",
+          "sector_group STRING"
+        ],
+        "declared_column_roles": {
+          "sector_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_dim_package"
+        ]
+      },
+      "dim_geography": {
+        "columns": [
+          "geography_key STRING",
+          "geography_version STRING",
+          "province_code STRING",
+          "province_name STRING",
+          "region_name STRING",
+          "is_multi_geography BOOLEAN",
+          "is_unknown BOOLEAN",
+          "valid_from DATE",
+          "valid_to DATE",
+          "is_current BOOLEAN"
+        ],
+        "declared_column_roles": {
+          "geography_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_bridge_location"
+        ]
+      },
+      "dim_value_band": {
+        "columns": [
+          "band_key STRING",
+          "currency_key STRING",
+          "policy_version STRING",
+          "min_amount DECIMAL(38,6)",
+          "max_amount DECIMAL(38,6)",
+          "band_label STRING",
+          "band_order INT"
+        ],
+        "declared_column_roles": {
+          "band_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "untouched",
+        "dagster_dependencies": [
+          "gold_core_dim_package"
+        ]
+      },
+      "dim_currency": {
+        "columns": [
+          "currency_key STRING",
+          "currency_code STRING",
+          "is_supported BOOLEAN",
+          "is_unknown BOOLEAN"
+        ],
+        "declared_column_roles": {
+          "currency_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_fact_procurement_demand",
+          "gold_core_fact_award"
+        ]
+      },
+      "fact_notice_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "notice_family STRING",
+          "notice_count BIGINT",
+          "cancelled_notice_count BIGINT"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "method_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_tender_notice",
+          "gold_core_dim_package",
+          "gold_core_bridge_location"
+        ]
+      },
+      "dim_procurement_method": {
+        "columns": [
+          "method_key STRING",
+          "mapping_version STRING",
+          "bid_form_raw STRING",
+          "bid_mode_raw STRING",
+          "is_domestic BOOLEAN",
+          "is_internet BOOLEAN",
+          "contract_type_raw STRING",
+          "method_category STRING"
+        ],
+        "declared_column_roles": {
+          "method_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_dim_package",
+          "gold_core_fact_tender_notice"
+        ]
+      },
+      "fact_award_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "currency_key STRING",
+          "award_scope_count BIGINT",
+          "effective_award_scope_count BIGINT",
+          "eligible_amount_count BIGINT",
+          "award_amount_sum DECIMAL(38,6)"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "method_key": "FK",
+          "currency_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_award",
+          "gold_core_dim_package",
+          "gold_core_bridge_location"
+        ]
+      },
+      "fact_savings_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "value_band_key STRING",
+          "currency_key STRING",
+          "scope_count BIGINT",
+          "descriptive_sample_count BIGINT",
+          "descriptive_baseline_sum DECIMAL(38,6)",
+          "descriptive_award_sum DECIMAL(38,6)",
+          "descriptive_difference_sum DECIMAL(38,6)",
+          "verified_sample_count BIGINT",
+          "verified_baseline_sum DECIMAL(38,6)",
+          "verified_award_sum DECIMAL(38,6)",
+          "verified_saving_sum DECIMAL(38,6)",
+          "contract_sample_count BIGINT",
+          "contract_amount_sum DECIMAL(38,6)",
+          "contract_saving_sum DECIMAL(38,6)"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "method_key": "FK",
+          "value_band_key": "FK",
+          "currency_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_savings",
+          "gold_core_dim_package"
+        ]
+      },
+      "fact_duration_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "sector_key STRING",
+          "method_key STRING",
+          "metric_key STRING",
+          "interval_count BIGINT",
+          "excluded_sample_count BIGINT",
+          "duration_sum DECIMAL(38,6)",
+          "sample_count BIGINT"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "sector_key": "FK",
+          "method_key": "FK",
+          "metric_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_selection_round",
+          "gold_core_dim_package"
+        ]
+      },
+      "dim_duration_metric": {
+        "columns": [
+          "metric_key STRING",
+          "metric_name STRING",
+          "duration_unit STRING"
+        ],
+        "declared_column_roles": {
+          "metric_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "untouched",
+        "dagster_dependencies": [
+          "gold_core_fact_selection_round"
+        ]
+      },
+      "fact_supplier_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "currency_key STRING",
+          "party_key STRING",
+          "recipient_allocation_state STRING",
+          "award_scope_count BIGINT",
+          "effective_award_scope_count BIGINT",
+          "eligible_amount_count BIGINT",
+          "award_amount_sum DECIMAL(38,6)"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "currency_key": "FK",
+          "party_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_award",
+          "gold_core_bridge_party_member"
+        ]
+      },
+      "dim_party": {
+        "columns": [
+          "party_key STRING",
+          "party_kind STRING",
+          "party_code STRING",
+          "party_name STRING",
+          "tax_code STRING",
+          "source_namespace STRING"
+        ],
+        "declared_column_roles": {
+          "party_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_bridge_party_member",
+          "gold_core_fact_award"
+        ]
+      },
+      "fact_status_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "status_key STRING",
+          "sector_key STRING",
+          "package_count BIGINT"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "status_key": "FK",
+          "sector_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "full overwrite",
+        "dagster_dependencies": [
+          "gold_core_fact_selection_round",
+          "gold_core_fact_award",
+          "gold_core_dim_scope"
+        ]
+      },
+      "dim_progress_status": {
+        "columns": [
+          "status_key STRING",
+          "notice_observation_state STRING",
+          "award_observation_state STRING"
+        ],
+        "declared_column_roles": {
+          "status_key": "PK"
+        },
+        "partition": null,
+        "incremental_write": "untouched",
+        "dagster_dependencies": [
+          "gold_core_fact_selection_round",
+          "gold_core_fact_award"
+        ]
+      },
+      "fact_bidding_competition_daily": {
+        "columns": [
+          "group_key STRING",
+          "report_date DATE",
+          "geography_key STRING",
+          "sector_key STRING",
+          "method_key STRING",
+          "value_band_key STRING",
+          "opening_count BIGINT",
+          "total_bidders BIGINT",
+          "single_bidder_count BIGINT",
+          "multi_bidder_count BIGINT",
+          "tech_passed_count BIGINT",
+          "tech_failed_count BIGINT",
+          "discounted_bidder_count BIGINT",
+          "total_bid_amount DECIMAL(38,6)",
+          "total_discount_amount DECIMAL(38,6)",
+          "total_final_bid_amount DECIMAL(38,6)"
+        ],
+        "declared_column_roles": {
+          "group_key": "PK",
+          "report_date": "FK",
+          "geography_key": "FK",
+          "sector_key": "FK",
+          "method_key": "FK",
+          "value_band_key": "FK"
+        },
+        "partition": "months(report_date)",
+        "incremental_write": "overwrite affected months",
+        "dagster_dependencies": [
+          "gold_core_fact_bidding_competition",
+          "gold_core_dim_package"
+        ]
+      }
+    },
+    "unused_core_ddl_columns": {
+      "dim_date": [
+        "date_key DATE",
+        "year INTEGER",
+        "quarter INTEGER",
+        "month INTEGER",
+        "day INTEGER",
+        "day_of_week INTEGER",
+        "is_weekend BOOLEAN",
+        "year_quarter VARCHAR",
+        "year_month VARCHAR"
+      ],
+      "dim_party": [
+        "release_id VARCHAR",
+        "party_key VARCHAR",
+        "party_kind VARCHAR",
+        "party_code VARCHAR",
+        "party_name VARCHAR",
+        "tax_code VARCHAR",
+        "source_namespace VARCHAR"
+      ],
+      "dim_sector": [
+        "sector_key VARCHAR",
+        "taxonomy_version VARCHAR",
+        "sector_code VARCHAR",
+        "sector_name VARCHAR",
+        "sector_group VARCHAR"
+      ],
+      "dim_procurement_method": [
+        "method_key VARCHAR",
+        "mapping_version VARCHAR",
+        "bid_form_raw VARCHAR",
+        "bid_mode_raw VARCHAR",
+        "is_domestic BOOLEAN",
+        "is_internet BOOLEAN",
+        "contract_type_raw VARCHAR",
+        "method_category VARCHAR"
+      ],
+      "dim_geography": [
+        "geography_key VARCHAR",
+        "geography_version VARCHAR",
+        "province_code VARCHAR",
+        "province_name VARCHAR",
+        "region_name VARCHAR",
+        "is_multi_geography BOOLEAN",
+        "is_unknown BOOLEAN"
+      ],
+      "dim_currency": [
+        "currency_key VARCHAR",
+        "currency_code VARCHAR",
+        "is_supported BOOLEAN",
+        "is_unknown BOOLEAN"
+      ],
+      "dim_value_band": [
+        "band_key VARCHAR",
+        "currency_key VARCHAR",
+        "policy_version VARCHAR",
+        "min_amount DECIMAL(38,6)",
+        "max_amount DECIMAL(38,6)",
+        "band_label VARCHAR",
+        "band_order INTEGER"
+      ],
+      "gold_quality_issue": [
+        "release_id VARCHAR",
+        "source_fact VARCHAR",
+        "fact_key VARCHAR",
+        "issue_code VARCHAR",
+        "affected_metric VARCHAR",
+        "start_at TIMESTAMPTZ",
+        "end_at TIMESTAMPTZ",
+        "evidence_set_key VARCHAR"
+      ],
+      "bridge_round_document": [
+        "release_id VARCHAR",
+        "round_business_key VARCHAR",
+        "document_role VARCHAR",
+        "document_business_key VARCHAR",
+        "revision_id VARCHAR",
+        "observation_id VARCHAR"
+      ],
+      "bridge_evidence": [
+        "release_id VARCHAR",
+        "evidence_set_key VARCHAR",
+        "evidence_role VARCHAR",
+        "source_table VARCHAR",
+        "source_revision_id VARCHAR",
+        "source_id VARCHAR",
+        "source_version VARCHAR",
+        "observed_at TIMESTAMPTZ",
+        "source_date DATE"
+      ],
+      "gold_input_manifest": [
+        "release_id VARCHAR",
+        "source_logical_name VARCHAR",
+        "source_relation VARCHAR",
+        "snapshot_id VARCHAR",
+        "pinned_at TIMESTAMPTZ"
+      ]
+    },
+    "postgres_application_ddl": {
+      "silver_spark_meta.receipts": "src/procurement/silver/control/receipts.py:ReceiptStore.ensure_schema",
+      "gold_spark_meta.runs": "src/procurement/gold/control/watermarks.py:GoldWatermarkStore.ensure_schema",
+      "bronze_meta": "migrations/versions/0001_bronze_core.py"
+    },
+    "superset_source_bundle": {
+      "virtual_datasets": {
+        "bi_dim_date": [
+          "dim_date",
+          "fact_award_daily",
+          "fact_bidding_competition_daily",
+          "fact_demand_daily",
+          "fact_duration_daily",
+          "fact_notice_daily",
+          "fact_savings_daily",
+          "fact_status_daily",
+          "fact_supplier_daily"
+        ],
+        "bi_dim_sector": [
+          "dim_sector"
+        ],
+        "bi_dim_geography": [
+          "dim_geography"
+        ],
+        "bi_dim_method": [
+          "dim_procurement_method"
+        ],
+        "bi_dim_duration_metric": [
+          "dim_duration_metric"
+        ],
+        "bi_demand_daily": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_sector",
+          "dim_value_band",
+          "fact_demand_daily"
+        ],
+        "bi_award_daily": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_procurement_method",
+          "dim_sector",
+          "fact_award_daily"
+        ],
+        "bi_overview_monthly": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_sector",
+          "fact_award_daily",
+          "fact_demand_daily"
+        ],
+        "bi_competition_daily": [
+          "dim_date",
+          "dim_geography",
+          "dim_procurement_method",
+          "dim_sector",
+          "dim_value_band",
+          "fact_bidding_competition_daily"
+        ],
+        "bi_competition_insight": [
+          "dim_date",
+          "dim_geography",
+          "dim_procurement_method",
+          "dim_sector",
+          "fact_bidding_competition_daily"
+        ],
+        "bi_savings_daily": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_procurement_method",
+          "dim_sector",
+          "dim_value_band",
+          "fact_savings_daily"
+        ],
+        "bi_duration_daily": [
+          "dim_date",
+          "dim_duration_metric",
+          "dim_procurement_method",
+          "dim_sector",
+          "fact_duration_daily"
+        ],
+        "bi_supplier_daily": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_party",
+          "dim_sector",
+          "fact_supplier_daily"
+        ],
+        "bi_supplier_cr10_overall": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_party",
+          "dim_sector",
+          "fact_supplier_daily"
+        ],
+        "bi_supplier_cr10_by_sector": [
+          "dim_currency",
+          "dim_date",
+          "dim_geography",
+          "dim_party",
+          "dim_sector",
+          "fact_supplier_daily"
+        ],
+        "bi_quality_coverage_monthly": [
+          "dim_date",
+          "dim_sector",
+          "fact_award_daily",
+          "fact_bidding_competition_daily",
+          "fact_demand_daily",
+          "fact_duration_daily",
+          "fact_notice_daily",
+          "fact_savings_daily",
+          "fact_status_daily",
+          "fact_supplier_daily"
+        ],
+        "bi_quality_sector_rates": [
+          "dim_date",
+          "dim_sector",
+          "fact_award_daily",
+          "fact_savings_daily"
+        ]
+      },
+      "sha256_by_file": {
+        "charts/cp_geo_low.yaml": "8d5daa89a795538d3ea524ee729882592b794666b551f2878756b76b38baccf6",
+        "charts/cp_luot_mo_thau.yaml": "9d4a042db34ca17822f34e0fae07ae4fc2eec736de3df0afc6e9c5c909df6162",
+        "charts/cp_matrix.yaml": "668d61e464be794cf197b1d66f65f35dceb68663445f3d123af729fc49f0ec98",
+        "charts/cp_nha_thau_binh_quan.yaml": "5806bf94f3bc40a2221818bec887bfe3067ba8470c10c37f7fccf5d180b9c361",
+        "charts/cp_sector.yaml": "27848cc8dc58e6c98ddef1d2538760eb11230e01c8f7f7fea6d67701aa6a3c32",
+        "charts/cp_trend.yaml": "7df230da34126d02634ba552c486a65bf38d3ebcbf2b556e7fe25024423f2e9c",
+        "charts/cp_ty_le_loai_ky_thuat.yaml": "b555b325970cc0dde81bcecac5ff2a89a977a1f10200878ec630be8d2bba2904",
+        "charts/cp_ty_le_mot_nha_thau.yaml": "51a95d8d41c65fe4c684e652158248543a743b549298c6e05edef57f2ea522bb",
+        "charts/du_binh_quan.yaml": "9edc9188fa9593a95268294393f192757eed2f93a07af11ff407b611f613be91",
+        "charts/du_mau_bi_loai.yaml": "55e6193df4323beb7957fbfe02756811a7489693913f870b87f6b9350f3b378a",
+        "charts/du_mau_hop_le.yaml": "3dd8787661b8f738ed18f1fa0bc21dba56401aa1f5b0b1d6596879e728ace612",
+        "charts/du_months.yaml": "28ae53cb6d4be601c7d81b0c2e212574f0963f9333680a0acf95e5066ac04a0c",
+        "charts/du_sectors.yaml": "45ae9be70988e413a3aaaceccf1b7c363c4631d80498e8e1b35b128f4802da86",
+        "charts/du_trend.yaml": "78335cf0dba568bdfc59b004deb74d6332884e4e4226d826c68c3cb9909ce611",
+        "charts/du_ty_le_bi_loai.yaml": "300e2209d84f7d93b2b80d62d45d8d6b38a93696d9355cd5c69054c9fecde4fa",
+        "charts/ov_bands.yaml": "dcfa8bcea672a71a2ae2974af7f572490300225db5ae0a8b15a1eefcb70297d8",
+        "charts/ov_geo_top5.yaml": "420443391cf0eb94fa5c507bd5ca37a22175a1421f76e7a8a74c2a237cbf43f9",
+        "charts/ov_ke_hoach_ty_vnd.yaml": "3ee184486091c32df08c603a52718edcf9618931204bafed10b9821dd2012559",
+        "charts/ov_luot_ket_qua.yaml": "200d10027fbea35c44db1d9bd4b3b3ff6896ebf54fdfe64a6299a3f404ea4b29",
+        "charts/ov_sectors.yaml": "8f2e021a95c282dbeb157985052266be1c36f9715ea6f79e3846d19912420c3a",
+        "charts/ov_so_goi_ke_hoach.yaml": "f460f922f0561d8cd2810eda30d90699edebeae5e4f51d48e5415eca4d892b6e",
+        "charts/ov_trend.yaml": "5552de043d91a6dc373f5c728c04a97b440cfa1b1b17d1062f3af262f8bb84bc",
+        "charts/ov_trung_thau_ty_vnd.yaml": "0a1ece70db72d7a654724071dafff52017622d505b5888fff7ac39d92b77bd5a",
+        "charts/ql_chua_phan_bo.yaml": "6d629fc78473642ec1f2a63a7131c85f3ddf8753d70284f1659b2bc5d52b4c97",
+        "charts/ql_coverage_rates.yaml": "7efbca031943a0464c96222a6770eeda90c90963243e51e23ad8c5c246103e2f",
+        "charts/ql_insight.yaml": "67c45d5ce4adaa84550aac4ed8dbb0a1e2d14cc0b40b86172ef3465954770453",
+        "charts/ql_matrix.yaml": "c5a8b7749eda3b1b2ad718116723b5fa92407cd6f0ed656bf8ab7339ca22672e",
+        "charts/ql_samples.yaml": "542dd6d44dd7d456bafa1cfbccf5d28e156a3acc249842322e2c6c27de9fd558",
+        "charts/ql_thieu_dia_phuong.yaml": "1e578a895e417a9dd145dfcd45a0343c6ce8303b212b84b218291e16fa6a19be",
+        "charts/sp_cr10.yaml": "3b031bd236e74b9e276d7164d4221ee0a077bda13d3e9c370c06a768791c31f6",
+        "charts/sp_cr10_sector.yaml": "a67a77d37971552097de4c9a619edf849418a89d66dfa1cd92d7512cc11dc17d",
+        "charts/sp_geo_active.yaml": "e651ca83cc25cc2543573de3ab3265e42a8660242fd7bad1e516b911cea278f4",
+        "charts/sp_nguoi_nhan.yaml": "a313a79b90e07859a66bbd987c5df1ef0f515f10b36eefaa291002d39dd3fc23",
+        "charts/sp_so_khoa.yaml": "f1f06721e63608e476583d10113b58ab96683cb13617e6492463ce571dbbf631",
+        "charts/sp_tb_ncc.yaml": "d378ff9ebbebb3a5b453ec70a1224983163fc1e2a8197b2a7e7b7324441dbebf",
+        "charts/sp_top10_table.yaml": "58f7c07d2c8699afe811d30b1b6c3089bd0e4382db90141d901937bbbfc7243f",
+        "charts/sv_bands.yaml": "2f71952384bf4271819db2f792c1372031209457787a2b3480fcfc14aa17a14e",
+        "charts/sv_chenh_lech.yaml": "a47030c83bebfd15d0855356180934f1307aa91f0dbc83c8e1ab16912aad801f",
+        "charts/sv_du_toan.yaml": "224279dec16eaad682ac7a1ee4c80bfd2afe51ffb20641a1debc3a8fa06e8e4e",
+        "charts/sv_geo_top.yaml": "936aabd0639ec2739dbd44749f9e325cb4be4134e7aa0dde3c6bbcdbe567d10a",
+        "charts/sv_gia_trung.yaml": "ffa2c18c70148589a3c55facf9f16b6341366441952e5d95af7576ac195ef4c4",
+        "charts/sv_sectors.yaml": "ebf87714d65871a013b2a434d48d02233db016798b3b4508d01d48a2cc173c74",
+        "charts/sv_sectors_rate.yaml": "e9317d719c608a974ab207c45a4fe131ba9c7575ff28fb65dd2ad17dd9708d00",
+        "charts/sv_ty_le_chenh_lech.yaml": "83dab312b63bc17bfed72889fbad1b0350056b6667136bc4e7d296765c369c29",
+        "dashboards/procurement-vietnam-market.yaml": "690924cdc61095683b964e40707333357720c65321a6a012b24778aa5a511e23",
+        "databases/Trino_Lakehouse.yaml": "4a73a57ac39ce16372d22c676f61ab7fde441215ed2acc9c7ae380010ba61393",
+        "datasets/Trino_Lakehouse/bi_award_daily.yaml": "603d0160c86997a11a7de9bf41f8c66d4bed91a58c230e63bc3ffb3da6390128",
+        "datasets/Trino_Lakehouse/bi_competition_daily.yaml": "8a6c28defdf94fadfaa4e0b3db58cca5d5c629f35ba77c19a5ce2d43c9be4927",
+        "datasets/Trino_Lakehouse/bi_competition_insight.yaml": "7e2ed6c48907d02abbd6a43ea05c93273be79494ed5d8b10a18e52a78711a8ab",
+        "datasets/Trino_Lakehouse/bi_demand_daily.yaml": "7f81ebd28a6327de7c612b9d2d387eab2d5acd1c7bdbef1b5163a9cced209d6a",
+        "datasets/Trino_Lakehouse/bi_dim_date.yaml": "e0e02010b71cf526e615549fa7ba04650d1f133d40a888c910ca80d2d5a674a8",
+        "datasets/Trino_Lakehouse/bi_dim_duration_metric.yaml": "932c0eb14db712626e6de297be641375eeb646c766e548a0838bf0fee6b2b709",
+        "datasets/Trino_Lakehouse/bi_dim_geography.yaml": "eec0e66763c8b176c3acab38af1410873c15da79c5d50fa48abc292131caea2b",
+        "datasets/Trino_Lakehouse/bi_dim_method.yaml": "935a431c8ebb38863ba116b6039302d959b47a172f9184c91b4e8c779ddaa984",
+        "datasets/Trino_Lakehouse/bi_dim_sector.yaml": "ce09670f8c6ff05b02c4410d23a554b22f11264aa10de7d282120e13359c0d98",
+        "datasets/Trino_Lakehouse/bi_duration_daily.yaml": "5eb2c3b5efc5442772a75fde7f65c41d8c4c7f5fa65d262c68d3376a70a6071a",
+        "datasets/Trino_Lakehouse/bi_overview_monthly.yaml": "9af24744db803125d896468a71d8a8ec7697aa4b56c61aab10a9a76c299682d9",
+        "datasets/Trino_Lakehouse/bi_quality_coverage_monthly.yaml": "cf6ce98eecd5ef946bd432f0b14f0a39e3d378408364c3a79694928449adc39f",
+        "datasets/Trino_Lakehouse/bi_quality_sector_rates.yaml": "52c4ba8b6111e8deb207059e3133b76ac5ae1798d54695aac034307e717d7838",
+        "datasets/Trino_Lakehouse/bi_savings_daily.yaml": "9a5d5ba79e6d500d0968cf4421ca1d5f661971248b99e1cbc70dacf81f779bb2",
+        "datasets/Trino_Lakehouse/bi_supplier_cr10_by_sector.yaml": "e42df8f1eb9ee3baf0798fec0a056cc55888cca3dbd2d2c34bb6487cd486774d",
+        "datasets/Trino_Lakehouse/bi_supplier_cr10_overall.yaml": "87f2a30487a64a9ac89be0d6f0e0edc3b3686371f25e6e6ac38d7852cab5277e",
+        "datasets/Trino_Lakehouse/bi_supplier_daily.yaml": "49df1e0004c055ff4d07d110c0b1142878eb0ba4130d80d8eb696127b6b07501",
+        "metadata.yaml": "d8b52f2e0ac6af743c8f36fd305a108ae7f4df2e8100982d8ae2fa0ef4e893f9"
+      },
+      "deployed_bundle_export": null
+    }
+  }
+}

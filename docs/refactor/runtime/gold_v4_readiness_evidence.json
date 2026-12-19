@@ -1,0 +1,555 @@
+{
+  "warehouse_snapshot_manifest": "runtime_catalog.json",
+  "profile_scope": "Read-only from pinned R0 snapshots. Sample counts are neither canonical facts nor KPI outputs.",
+  "nso_workbooks": {
+    "V02.63.xlsx": {
+      "sha256": "3e801c4a6d614b8562bcae7dd98bc6b2549d4dd16c9e0a32dde504ce1a3df903",
+      "sheet": "V02.63",
+      "used_range": "A1:I73",
+      "title": "Tỷ lệ thất nghiệp trong độ tuổi lao động phân theo địa phương chia theo Tỉnh/Thành phố và Năm",
+      "cells": 560,
+      "numeric": 560,
+      "missing": 0,
+      "other": [],
+      "missing_by_year": {},
+      "duplicate_keys": 0,
+      "labels": {
+        "country": 1,
+        "other": 6,
+        "province": 63
+      },
+      "non_province_non_country_labels": [
+        "Bắc Trung Bộ và duyên hải miền Trung",
+        "Trung du và miền núi phía Bắc",
+        "Tây Nguyên",
+        "Đông Nam Bộ",
+        "Đồng bằng sông Cửu Long",
+        "Đồng bằng sông Hồng"
+      ],
+      "year_labels": [
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "Sơ bộ 2025"
+      ],
+      "valid_province_by_year": {
+        "2018": 63,
+        "2019": 63,
+        "2020": 63,
+        "2021": 63,
+        "2022": 63,
+        "2023": 63,
+        "2024": 63,
+        "Sơ bộ 2025": 63
+      }
+    },
+    "V03.10.xlsx": {
+      "sha256": "ba5ac105042638bc0e2448e0e6fb6d95a63c553a1117f98b41767531620fdf49",
+      "sheet": "V03.10",
+      "used_range": "A1:I72",
+      "title": "Chỉ số phát triển tổng sản phẩm trong nước theo giá so sánh 2010 phân theo địa phương (Năm trước = 100) chia theo Tỉnh, thành phố và Năm",
+      "cells": 552,
+      "numeric": 552,
+      "missing": 0,
+      "other": [],
+      "missing_by_year": {},
+      "duplicate_keys": 0,
+      "labels": {
+        "other": 6,
+        "province": 63
+      },
+      "non_province_non_country_labels": [
+        "Bắc Trung Bộ và Duyên hải miền Trung",
+        "Trung du và miền núi phía Bắc",
+        "Tây Nguyên",
+        "Ðông Nam Bộ",
+        "Ðồng bằng sông Cửu Long",
+        "Ðồng bằng sông Hồng"
+      ],
+      "year_labels": [
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "Sơ bộ 2024",
+        "Ước tính 2025"
+      ],
+      "valid_province_by_year": {
+        "2018": 63,
+        "2019": 63,
+        "2020": 63,
+        "2021": 63,
+        "2022": 63,
+        "2023": 63,
+        "Sơ bộ 2024": 63,
+        "Ước tính 2025": 63
+      }
+    },
+    "V03.12.xlsx": {
+      "sha256": "f9ee5f7ac677594973ebe05fdd97a404329c2a5439e515c9a742e91000dba076",
+      "sheet": "V03.12",
+      "used_range": "A1:I72",
+      "title": "Tổng sản phẩm trên địa bàn bình quân đầu người phân theo địa phương chia theo Tỉnh, thành phố và Năm",
+      "cells": 552,
+      "numeric": 552,
+      "missing": 0,
+      "other": [],
+      "missing_by_year": {},
+      "duplicate_keys": 0,
+      "labels": {
+        "other": 6,
+        "province": 63
+      },
+      "non_province_non_country_labels": [
+        "Bắc Trung Bộ và Duyên hải miền Trung",
+        "Trung du và miền núi phía Bắc",
+        "Tây Nguyên",
+        "Ðông Nam Bộ",
+        "Ðồng bằng sông Cửu Long",
+        "Ðồng bằng sông Hồng"
+      ],
+      "year_labels": [
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "Sơ bộ 2024",
+        "Ước tính 2025"
+      ],
+      "valid_province_by_year": {
+        "2018": 63,
+        "2019": 63,
+        "2020": 63,
+        "2021": 63,
+        "2022": 63,
+        "2023": 63,
+        "Sơ bộ 2024": 63,
+        "Ước tính 2025": 63
+      }
+    },
+    "V03.16.xlsx": {
+      "sha256": "66ad5fdec67ef16472e9f18be6a011a32371e1dc71d8af55f3a3bbab865b4294",
+      "sheet": "V03.16",
+      "used_range": "A1:V25",
+      "title": "Chi ngân sách Nhà nước chia theo Chỉ tiêu, Loại chi và Năm",
+      "cells": 440,
+      "numeric": 360,
+      "missing": 80,
+      "other": [],
+      "missing_by_year": {
+        "2018": 10,
+        "2019": 10,
+        "2020": 10,
+        "2021": 10,
+        "2022": 10,
+        "2023": 10,
+        "2024": 10,
+        "Ước tính 2025": 10
+      },
+      "duplicate_keys": 0,
+      "labels": {
+        "national_blocks": 2
+      },
+      "non_province_non_country_labels": [],
+      "year_labels": [
+        "2005",
+        "2007",
+        "2008",
+        "2009",
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "Ước tính 2025"
+      ],
+      "valid_province_by_year": {}
+    },
+    "V04.02.xlsx": {
+      "sha256": "eb001b9f0cc8dec6f6a0d6513ab2a220d2f01376cb7700787d969dde18051d02",
+      "sheet": "V04.02",
+      "used_range": "A1:C19",
+      "title": "Vốn đầu tư thực hiện toàn xã hội so với tổng sản phẩm trong nước và Hệ số ICOR chia theo Năm và Phân tổ",
+      "cells": 32,
+      "numeric": 31,
+      "missing": 1,
+      "other": [],
+      "missing_by_year": {
+        "2010": 1
+      },
+      "duplicate_keys": 0,
+      "labels": {
+        "national_indicators": 2
+      },
+      "non_province_non_country_labels": [],
+      "year_labels": [
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "Sơ bộ.2025"
+      ],
+      "valid_province_by_year": {}
+    },
+    "V04.08.xlsx": {
+      "sha256": "6cd16fab3c76dd4f7f6b02139fed029e19c7d90327a0179ae948264ead3abd54",
+      "sheet": "V04.08",
+      "used_range": "A1:E67",
+      "title": "Vốn đầu tư thực hiện của khu vực kinh tế Nhà nước phân theo nguồn vốn chia theo Cách tính, Năm và Nguồn vốn",
+      "cells": 192,
+      "numeric": 189,
+      "missing": 3,
+      "other": [],
+      "missing_by_year": {
+        "2010": 3
+      },
+      "duplicate_keys": 0,
+      "labels": {
+        "national_blocks": 4
+      },
+      "non_province_non_country_labels": [],
+      "year_labels": [
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "Sơ bộ 2025"
+      ],
+      "valid_province_by_year": {}
+    },
+    "V14.37.xlsx": {
+      "sha256": "dfcbd35cb05e5ab835b8093af785ce8ffa031b150b2d99287d7db699dd246372",
+      "sheet": "V14.37",
+      "used_range": "A1:H67",
+      "title": "Chỉ số phát triển con người phân theo địa phương chia theo Tỉnh/Thành phố và Năm",
+      "cells": 448,
+      "numeric": 448,
+      "missing": 0,
+      "other": [],
+      "missing_by_year": {},
+      "duplicate_keys": 0,
+      "labels": {
+        "country": 1,
+        "province": 63
+      },
+      "non_province_non_country_labels": [],
+      "year_labels": [
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "Sơ bộ 2024"
+      ],
+      "valid_province_by_year": {
+        "2018": 63,
+        "2019": 63,
+        "2020": 63,
+        "2021": 63,
+        "2022": 63,
+        "2023": 63,
+        "Sơ bộ 2024": 63
+      }
+    }
+  },
+  "warehouse_queries": {
+    "plan_vs_observed_package_sum": {
+      "error": "20261217_074754_00065_2ea87 EXCEEDED_LOCAL_MEMORY_LIMIT: Query exceeded per-node memory limit of 768MB [Allocated: 766.51MB, Delta: 2.30MB, Top Consumers: {TopNRankingOperator=515.17MB, ScanFilterAndProjectOperator=192.39MB, LazyOutputBuffer=20.88MB}]",
+      "sql": "\nWITH plans AS (SELECT source_id, plan_no, total_investment, currency,\n ROW_NUMBER() OVER(PARTITION BY source_id ORDER BY public_date DESC NULLS LAST,revision_id DESC) rn \n FROM lake.silver_spark.plan_revision FOR VERSION AS OF 3675229737812987655 WHERE public_date BETWEEN DATE '2026-05-01' AND DATE '2026-10-31' AND source_id IS NOT NULL AND trim(source_id)<>''),\npackages AS (SELECT entity_id, plan_id, bid_price, currency,\n ROW_NUMBER() OVER(PARTITION BY entity_id ORDER BY ingested_at DESC NULLS LAST,revision_id DESC) rn\n FROM lake.silver_spark.package_revision FOR VERSION AS OF 9197855423406081496 WHERE public_date <= DATE '2026-10-31' AND plan_id IS NOT NULL),\np AS (SELECT plan_id,COUNT(*) AS valid_packages,SUM(bid_price) AS price\n FROM packages WHERE rn=1 AND entity_id IS NOT NULL AND currency='VND' AND bid_price>0 GROUP BY plan_id)\nSELECT count(*) AS candidate_plans,count_if(plan_no IS NOT NULL),count_if(total_investment IS NOT NULL),\n count_if(price IS NOT NULL),count_if(plans.currency='VND' AND total_investment>0 AND price IS NOT NULL),\n count_if(plans.currency='VND' AND total_investment>0 AND total_investment=price),\n count_if(plans.currency='VND' AND total_investment>0 AND price IS NOT NULL AND total_investment<>price)\nFROM plans LEFT JOIN p ON plans.source_id=p.plan_id WHERE plans.rn=1\n"
+    },
+    "notice_signals": {
+      "rows": [
+        [
+          "reoffer",
+          8412,
+          8412,
+          8412,
+          8412,
+          8412
+        ],
+        [
+          "standard",
+          56594,
+          56594,
+          56594,
+          0,
+          56594
+        ],
+        [
+          "vk_adb",
+          3953,
+          3953,
+          3953,
+          0,
+          3953
+        ]
+      ],
+      "query_id": "20261217_074754_00064_2ea87",
+      "sql": "SELECT source_family, count(*),count(distinct nullif(trim(notify_no),'')),\n  count_if(original_published_at IS NOT NULL), count_if(reoffer_no IS NOT NULL), count_if(package_id IS NOT NULL)\n FROM lake.silver_spark.notice_revision FOR VERSION AS OF 7659926017216566459 WHERE source_date BETWEEN DATE '2026-05-01' AND DATE '2026-10-31' GROUP BY 1 ORDER BY 1"
+    },
+    "opening_actual_vs_scheduled": {
+      "rows": [
+        [
+          "awaiting_financial",
+          266,
+          266,
+          0,
+          0,
+          0
+        ],
+        [
+          "complete",
+          51644,
+          51644,
+          0,
+          0,
+          4504
+        ],
+        [
+          null,
+          2823,
+          2823,
+          0,
+          0,
+          83
+        ]
+      ],
+      "query_id": "20261217_074755_00066_2ea87",
+      "sql": "SELECT collection_status, count(*), count_if(actual_open_date IS NOT NULL), \n count_if(actual_open_date IS NULL AND scheduled_open_date IS NOT NULL), count_if(total_bidders IS NULL),\n count_if(financial_open_date IS NOT NULL)\n FROM lake.silver_spark.opening_revision FOR VERSION AS OF 4620510003619304024 WHERE source_date BETWEEN DATE '2026-05-01' AND DATE '2026-10-31' GROUP BY 1 ORDER BY 1"
+    },
+    "opening_identity_join_coverage": {
+      "rows": [
+        [
+          "submission",
+          131631,
+          131631,
+          16970,
+          125995
+        ],
+        [
+          "lots",
+          284457,
+          284457,
+          284457,
+          284457
+        ]
+      ],
+      "query_id": "20261217_074757_00067_2ea87",
+      "sql": "WITH s AS (SELECT * FROM lake.silver_spark.opening_submission FOR VERSION AS OF 7309031126162642440 WHERE source_date BETWEEN DATE '2026-05-01' AND DATE '2026-10-31'),\n lots AS (SELECT * FROM lake.silver_spark.opening_lot_submission FOR VERSION AS OF 3240486328948323515 WHERE source_date BETWEEN DATE '2026-05-01' AND DATE '2026-10-31'), \n sid AS (SELECT DISTINCT source_date,revision_id,submission_id FROM s)\n SELECT 'submission',count(*),count_if(nullif(trim(contractor_code),'') IS NOT NULL),\n count_if(nullif(trim(venture_code),'') IS NOT NULL),count_if(submission_time IS NOT NULL) FROM s\n UNION ALL\n SELECT 'lots', count(*),count_if(nullif(trim(lot.contractor_code),'') IS NOT NULL),\n count_if(lot.submission_id IS NOT NULL),count_if(sid.submission_id IS NOT NULL)\n FROM lots lot LEFT JOIN sid ON sid.source_date=lot.source_date AND sid.revision_id=lot.revision_id AND sid.submission_id=lot.submission_id"
+    },
+    "award_coverage": {
+      "rows": [
+        [
+          2022,
+          88870,
+          78013,
+          80643,
+          35669,
+          80465
+        ],
+        [
+          2023,
+          742426,
+          357410,
+          621593,
+          39522,
+          619199
+        ],
+        [
+          2024,
+          961130,
+          518391,
+          840932,
+          8948,
+          837977
+        ],
+        [
+          2025,
+          1038198,
+          539773,
+          938512,
+          7921,
+          936561
+        ],
+        [
+          2026,
+          938891,
+          583198,
+          866469,
+          7601,
+          866847
+        ]
+      ],
+      "query_id": "20261217_074757_00068_2ea87",
+      "sql": "SELECT year(award_published_date_key),count(*),count(distinct package_key),\n count_if(is_amount_eligible AND currency_key='VND'), count_if(reporting_geography_key IS NULL OR reporting_geography_key IN ('GEO_UNKNOWN','GEO_MULTI_UNALLOCATED')),\n count_if(recipient_allocation_state='single_recipient')\n FROM lake.gold_spark_core.fact_award FOR VERSION AS OF 7159239047090787333 WHERE award_published_date_key >= DATE '2022-01-01' GROUP BY 1 ORDER BY 1"
+    },
+    "savings_coverage": {
+      "rows": [
+        [
+          626228,
+          580343,
+          0,
+          0,
+          3904
+        ]
+      ],
+      "query_id": "20261217_074802_00069_2ea87",
+      "sql": "SELECT count(*),count_if(is_descriptive_eligible AND currency_key='VND'),count_if(is_verified_comparable),\n count_if(verified_saving_amount IS NOT NULL),count_if(is_descriptive_eligible AND descriptive_difference_amount<0)\n FROM lake.gold_spark_core.fact_savings FOR VERSION AS OF 3813672989461242278 WHERE comparison_date_key BETWEEN DATE '2026-05-01' AND DATE '2026-10-31'"
+    },
+    "lifecycle_milestones": {
+      "rows": [
+        [
+          68959,
+          54733,
+          53478,
+          7715,
+          60547
+        ]
+      ],
+      "query_id": "20261217_074804_00070_2ea87",
+      "sql": "SELECT count(*),count_if(actual_open_at IS NOT NULL),count_if(complete_award_published_date_key IS NOT NULL),\n count_if(complete_award_published_date_key IS NOT NULL AND actual_open_at IS NULL),\n count_if(close_at IS NOT NULL AND first_notice_at IS NOT NULL)\n FROM lake.gold_spark_core.fact_selection_round FOR VERSION AS OF 1630655575814448988 WHERE first_notice_date_key BETWEEN DATE '2026-05-01' AND DATE '2026-10-31'"
+    },
+    "scope_watermark_boundary": {
+      "rows": [
+        [
+          "2022-09-16",
+          "2026-11-02"
+        ]
+      ],
+      "query_id": "20261217_074804_00071_2ea87",
+      "sql": "SELECT min(award_published_date_key),max(award_published_date_key) FROM lake.gold_spark_core.fact_award FOR VERSION AS OF 7159239047090787333"
+    },
+    "plan_vs_observed_package_sum_october": {
+      "rows": [
+        [
+          51306,
+          45791,
+          51306,
+          45791,
+          25336,
+          20455
+        ]
+      ],
+      "sql": "\nWITH p AS (\n  SELECT source_id, max_by(total_investment, ROW(public_date,revision_id)) AS total_investment,\n  max_by(currency, ROW(public_date,revision_id)) AS currency\n  FROM lake.silver_spark.plan_revision FOR VERSION AS OF 3675229737812987655\n  WHERE public_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'\n  AND source_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'\n  AND nullif(trim(source_id),'') IS NOT NULL GROUP BY 1\n), chosen_package AS (\n  SELECT entity_id, max_by(plan_id, ROW(ingested_at,revision_id)) AS plan_id,\n         max_by(bid_price, ROW(ingested_at,revision_id)) AS bid_price,\n         max_by(currency, ROW(ingested_at,revision_id)) AS currency\n  FROM lake.silver_spark.package_revision FOR VERSION AS OF 9197855423406081496\n  WHERE source_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'\n    AND entity_id IS NOT NULL GROUP BY 1\n), vnd_amount AS (\n SELECT plan_id, sum(bid_price) AS amount FROM chosen_package\n WHERE bid_price>0 AND currency='VND' GROUP BY 1\n)\nSELECT count(*) AS plans,count_if(p.total_investment IS NOT NULL) AS plan_investment_present,\n   count_if(vnd_amount.amount IS NOT NULL) AS any_linked_positive_vnd_package_in_scope,\n   count_if(p.currency='VND' AND p.total_investment > 0 AND vnd_amount.amount IS NOT NULL) AS comparable,\n   count_if(p.currency='VND' AND p.total_investment > 0 AND vnd_amount.amount = p.total_investment) AS equal_amount,\n   count_if(p.currency='VND' AND p.total_investment > 0 AND vnd_amount.amount <> p.total_investment) AS different_amount\n FROM p LEFT JOIN vnd_amount ON vnd_amount.plan_id=p.source_id\n",
+      "query_id": "20261217_074915_00072_2ea87"
+    },
+    "award_months_present": {
+      "rows": [
+        [
+          2022,
+          4,
+          "2022-09-16",
+          "2022-12-31"
+        ],
+        [
+          2023,
+          12,
+          "2023-01-01",
+          "2023-12-31"
+        ],
+        [
+          2024,
+          12,
+          "2024-01-01",
+          "2024-12-31"
+        ],
+        [
+          2025,
+          12,
+          "2025-01-01",
+          "2025-12-31"
+        ],
+        [
+          2026,
+          11,
+          "2026-01-01",
+          "2026-11-02"
+        ]
+      ],
+      "sql": "SELECT year(award_published_date_key), count(distinct month(award_published_date_key)),\n min(award_published_date_key), max(award_published_date_key)\n FROM lake.gold_spark_core.fact_award FOR VERSION AS OF 7159239047090787333 WHERE award_published_date_key >= DATE '2022-01-01' GROUP BY 1 ORDER BY 1",
+      "query_id": "20261217_074916_00073_2ea87"
+    },
+    "opening_year_range": {
+      "rows": [
+        [
+          2022,
+          47565,
+          4,
+          "2022-09-23",
+          "2022-12-31"
+        ],
+        [
+          2023,
+          162205,
+          12,
+          "2023-01-01",
+          "2023-12-31"
+        ],
+        [
+          2024,
+          191781,
+          12,
+          "2024-01-01",
+          "2024-12-31"
+        ],
+        [
+          2025,
+          119871,
+          12,
+          "2025-01-01",
+          "2025-12-31"
+        ],
+        [
+          2026,
+          82385,
+          11,
+          "2026-01-01",
+          "2026-11-23"
+        ]
+      ],
+      "sql": "SELECT year(CAST(actual_open_date AS DATE)), count(*), count(distinct month(actual_open_date)),\n min(CAST(actual_open_date AS DATE)), max(CAST(actual_open_date AS DATE))\n FROM lake.silver_spark.opening_revision FOR VERSION AS OF 4620510003619304024 WHERE actual_open_date IS NOT NULL AND actual_open_date>=TIMESTAMP '2022-01-01 00:00:00'\n GROUP BY 1 ORDER BY 1",
+      "query_id": "20261217_074917_00074_2ea87"
+    }
+  }
+}

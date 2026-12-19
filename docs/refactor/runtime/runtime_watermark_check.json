@@ -1,0 +1,61 @@
+{
+  "latest_published_gold": {
+    "mode": "incremental",
+    "event_start": "2022-01-01",
+    "event_end": "2026-11-02",
+    "observation_day": "2026-11-02",
+    "updated_at": "2026-12-05 10:37:12.099847+00:00",
+    "inputs_in_watermark": 12,
+    "different_silver_main": {}
+  },
+  "date_coverage": [
+    {
+      "resource": "bid_opening",
+      "bronze_committed_days": 1771,
+      "silver_receipts_matching_commit": 1719,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 52,
+      "receipts_not_published": 0
+    },
+    {
+      "resource": "contractor_result",
+      "bronze_committed_days": 1767,
+      "silver_receipts_matching_commit": 1766,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 0,
+      "receipts_not_published": 1
+    },
+    {
+      "resource": "contract_performance",
+      "bronze_committed_days": 1767,
+      "silver_receipts_matching_commit": 1767,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 0,
+      "receipts_not_published": 0
+    },
+    {
+      "resource": "khlcnt",
+      "bronze_committed_days": 1767,
+      "silver_receipts_matching_commit": 1767,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 0,
+      "receipts_not_published": 0
+    },
+    {
+      "resource": "notify_contractor",
+      "bronze_committed_days": 1767,
+      "silver_receipts_matching_commit": 1767,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 0,
+      "receipts_not_published": 0
+    },
+    {
+      "resource": "project",
+      "bronze_committed_days": 1769,
+      "silver_receipts_matching_commit": 1769,
+      "bronze_commits_without_silver_receipt": 0,
+      "published_receipts_with_older_or_different_commit": 0,
+      "receipts_not_published": 0
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # 🏛️ Vietnam Public Procurement Lakehouse
 
+> [Vận hành trên ba bucket](docs/refactor/cutover.md) · [Dashboard 21](http://127.0.0.1:8088/superset/dashboard/21/) · [Duyệt S3](http://127.0.0.1:8090/s3/) · [Dagster](http://127.0.0.1:3000/).
+>
+> Trên máy đã chuyển sang V4, dùng `infra/live/run.sh verify` để kiểm tra release và `infra/live/run.sh run` để cập nhật Silver và Gold. Xem [quy trình phát hành Superset](docs/refactor/market_explorer.md) trước khi đổi bản đang phục vụ. Dữ liệu đầu vào NSO và tệp trọng số GRDP do người vận hành cung cấp [theo hướng dẫn](docs/refactor/r4_vn34_2020.md).
+
 > **Hệ thống Hồ Dữ liệu & Phân tích Đấu thầu Quốc gia**  
 > *A Medallion Data Lakehouse for ingesting, standardizing, and analyzing Vietnam Public Procurement data (Mua Sắm Công), powered by Apache Spark 4.0, Apache Iceberg 1.10 (Write-Audit-Publish), SeaweedFS S3, PostgreSQL 17, Dagster Orchestration, and multi-node K3s.*
 

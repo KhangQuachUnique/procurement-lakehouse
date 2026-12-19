@@ -1,0 +1,134 @@
+{
+  "start": "2026-05-01",
+  "as_of": "2026-10-31",
+  "snapshots": {
+    "notice_revision": 7659926017216566459,
+    "notice_location": 3604608815077802967,
+    "package_revision": 9197855423406081496,
+    "notice_lot": 3844585801203192253,
+    "opening_revision": 4620510003619304024,
+    "opening_phase": 1949251261512034653,
+    "opening_submission": 7309031126162642440,
+    "opening_lot_submission": 3240486328948323515,
+    "result_revision": 4577728139447988446,
+    "award_lot": 6589089784434973786,
+    "award_contractor": 3393829771057955658,
+    "plan_revision": 3675229737812987655,
+    "package_location": 2254692868309985497
+  },
+  "history_before_dm04_driver_oom": {
+    "DM01": {
+      "n": 6435,
+      "keys": 6435,
+      "plans": 262910,
+      "amount": "2542776913336621.751800"
+    },
+    "DM02": {
+      "n": 14954,
+      "keys": 14954,
+      "notices": 60194
+    },
+    "V03": {
+      "n": 60194,
+      "keys": 60194,
+      "opened": 52703,
+      "complete": 43111,
+      "successful": 42725,
+      "durations": 43111,
+      "backlog": 9037,
+      "unresolved": 5180,
+      "invalid": 0
+    },
+    "V02": {
+      "n": 3038636,
+      "keys": 3038636,
+      "no_round": 2468998,
+      "ambiguous": 762,
+      "opened": 542283,
+      "unresolved": 2493528,
+      "cancelled": 2058,
+      "complete": 512152,
+      "accepting": 0,
+      "invalid": 0
+    },
+    "V05": {
+      "n": 49105,
+      "keys": 49105,
+      "eligible": 40092,
+      "single_bidder": 25547,
+      "invalid": 0
+    },
+    "events": {
+      "n": 123014,
+      "keys": 123014,
+      "bidders": 36673,
+      "wins": 62267,
+      "losses": 28208
+    }
+  },
+  "activity_replay": {
+    "events": {
+      "n": 123014,
+      "keys": 123014,
+      "bidders": 36673,
+      "wins": 62267,
+      "losses": 28208
+    },
+    "DM04": {
+      "n": 63078,
+      "keys": 63078,
+      "invalid": 0
+    },
+    "period": {
+      "release_id": "r4-marts-r0",
+      "as_of": "2026-10-31",
+      "coverage_start": "2026-05-01",
+      "observed_bidders": 36673,
+      "participations": 123014,
+      "wins": 62267,
+      "losses": 28208,
+      "pending": 25817,
+      "unknown": 6722,
+      "known_win_rate": 0.6882232660956065
+    }
+  },
+  "trino": {
+    "DM04": {
+      "id": "20261218_011929_00040_2ea87",
+      "events": 123014,
+      "bidders": 36673,
+      "bidder_months": 63078,
+      "prior_notice_events": 10983
+    },
+    "V02": {
+      "id": "20261218_012209_00041_2ea87",
+      "packages": 3038636
+    },
+    "status": {
+      "id": "20261218_011700_00038_2ea87",
+      "columns": [
+        "status_raw",
+        "n",
+        "cancellation_fields",
+        "version_00",
+        "future_deadline_without_cancel_dates"
+      ],
+      "rows": [
+        [
+          "01",
+          586764,
+          2,
+          524625,
+          3344
+        ],
+        [
+          "03",
+          48803,
+          1370,
+          44045,
+          287
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-19",
+  "scope": "Disposable Docker, Spark local[2], 6 VNEPS resources, explicit sample",
+  "R5.4": "PASS shadow sample",
+  "R5.5": "PASS shadow sample",
+  "production": "BLOCKED",
+  "checks": [
+    "COPY_OK {\"files\": 14, \"commits\": 9, \"tables\": 10, \"resources\": 6, \"history_files\": 1, \"bytes\": 5128794}",
+    "DLT_OK project_detail",
+    "CHECKED_OK 10 13 1306",
+    "SPARK_TRINO_OK 1306",
+    "NSO_OK 71d3708140b545c2ce908c6962d9019da00196fb6c31d9aed749b31e00e31a4d 3540",
+    "EMPTY_PRESERVED_OK 4a3d533feab8e1fa4220d964b4b83c33c6d3c87f2d2cdbb96fa556359e752d9c",
+    "RELEASE_OK 21 1306 63bc42b68abf6bc548ccde9035c8d6274760ad1294c8e9978a4ab34a413d8987",
+    "OPENING_OK 2",
+    "ROLLBACK_OK"
+  ],
+  "final_bronze_smoke": [
+    "AUDIT_WATCHER_OK 1",
+    "DLT_OK project_detail"
+  ],
+  "tests": [
+    "600 passed, 73 deselected, 42 warnings in 11.58s",
+    "7 passed, 9 deselected in 43.10s",
+    "0 errors, 0 warnings, 0 informations"
+  ],
+  "warehouse_read_only_2026_12_18": {
+    "units": "GiB",
+    "source": "S3 object sizes versus Trino Iceberg $files",
+    "total": 18.94059,
+    "namespaces_total_and_current": {
+      "silver_spark": [
+        5.20006,
+        4.24337
+      ],
+      "gold_spark_core": [
+        12.58855,
+        3.56932
+      ],
+      "gold_spark": [
+        0.61266,
+        0.23207
+      ],
+      "gold_ml": [
+        0.52218,
+        0.20611
+      ]
+    },
+    "core_tables_total_current_bytes_overwrite_count": {
+      "dim_scope": [
+        4254787894,
+        712404620,
+        7
+      ],
+      "dim_package": [
+        3756196747,
+        468410764,
+        8
+      ],
+      "fact_savings": [
+        2504094662,
+        1315740039,
+        3
+      ],
+      "fact_award": [
+        1504799441,
+        796239511,
+        3
+      ],
+      "fact_procurement_demand": [
+        883622317,
+        295023449,
+        4
+      ]
+    }
+  },
+  "pending": [
+    "S02/G07 production semantics",
+    "full-window parity",
+    "Silver interruption drill",
+    "K3s rehearsal",
+    "approval before R6"
+  ]
+}

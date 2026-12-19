@@ -1,0 +1,69 @@
+# Chuyển luồng mặc định · 19/12/2026
+
+**PASS** cho chuyển dịch vụ, ingestion thật, Silver incremental, so sánh Gold và Superset. **Theo dõi** lần chạy tự động đầu tiên. [Bằng chứng](runtime/cutover.json) · [Mốc trước chuyển](r6_live.md).
+
+## Đang phục vụ
+
+- [Dashboard phân tích 21](http://127.0.0.1:8088/superset/dashboard/21/) dùng 12 dataset ảo trên cùng bốn snapshot. [Phạm vi, kiểm thử và cách phát hành](market_explorer.md).
+- [Dashboard 19](http://127.0.0.1:8088/superset/dashboard/19/) dùng Superset, 6 tab, 51 biểu đồ và thẻ cho 50 chỉ tiêu. [Bản 18](http://127.0.0.1:8088/superset/dashboard/18/) vẫn dùng được để đối chiếu trên cùng bốn snapshot. Khi cần quay lại giao diện cũ, mở bản 18. Việc này không đổi release dữ liệu.
+- [Duyệt S3](http://127.0.0.1:8090/s3/) qua service người dùng `procurement-console.service`, chỉ liệt kê metadata trên loopback. Vào `bronze/vneps/` hoặc `bronze/nso/`. File vật lý có thể thuộc commit cũ. Tra `bronze_meta.partitions.current_commit_id` trong PostgreSQL để xác định commit hiện hành.
+- [Dagster](http://127.0.0.1:3000) chạy bằng systemd user, đã bật khởi động và xác minh Linger=yes. Máy cần bật, có mạng và Docker. Cả 6 daemon báo healthy. Spark local[3], Java 21, JAR cài sẵn.
+- [Compose](../../compose.yaml) mặc định quản lý storage, metadata, trino-green, app-postgres và superset. app-postgres giữ tài khoản, metadata Superset. Các dịch vụ cũ object-storage và trino đã dừng. BI cũ dùng kết nối này có thể không truy vấn được.
+- S3 tại 127.0.0.1:38333, bucket bronze, silver, gold. Catalog REST 38181. Trino 38085. PostgreSQL 35432, DB procurement_green, schema bronze_meta, silver_spark_meta và gold_spark_meta. Dùng .env cục bộ. Giữ các volume external có tiền tố procurement-r5-shadow vì chúng đang được sử dụng chính thức.
+- Không khởi động hai stack dùng cùng volume. Không chạy lại prepare hoặc bootstrap khi vận hành hằng ngày. Không xóa data/r6, data/cutover, data/r5-final, volume hay snapshot.
+
+## Lịch giờ Việt Nam
+
+| Giờ | Job | Phạm vi |
+|---|---|---|
+| 08:00 | bronze_backfill_job | Tối đa ba ngày thiếu cũ nhất trong một tick. Khi bắt kịp, làm mới ba ngày đã đóng, trừ bid_opening được watcher xử lý. Tick thử lên kế hoạch 03–05/11. TBMT chạy trước mở thầu. |
+| 09:00 | bid_opening_watcher_job | Đối chiếu seed rồi kiểm tra tối đa 31 ngày đến hạn mỗi lượt. Không bật sensor gọi liên tục cho 1.422 ngày đang chờ. |
+| 10:00 | sync_silver_gold | Từ commit Bronze đến Silver và Gold, xuất bundle. Chặn thiếu ngày trong phạm vi, bảo toàn dữ liệu Silver khi đầu vào rỗng. |
+
+Đã kiểm định cấu hình run request, trạng thái RUNNING và heartbeat. Các lịch độc lập với giới hạn đồng thời một run. Lịch 08:00 đã qua khi bật. Chưa quan sát trọn chu kỳ 08:00–10:00. Các lần cào mới không tự mở rộng cutoff 31/10/2026. Dashboard tiếp tục ghim pin đã duyệt. Khi KPI thay đổi cần đối chiếu bản tính lại trước khi phát hành bundle mới. Không dùng so sánh R5 làm điều kiện cho một kỳ khác.
+
+## Kiểm chứng và giới hạn
+
+- Cào project 05/11 thành công 13 trang, 633 bản ghi và 1 file 825.032 byte. SHA-256 khớp PostgreSQL sau chuyển. Chạy lại tái sử dụng cùng commit. Silver xử lý thêm đúng 633 dòng. Đã khớp 10.609 con trỏ với receipt, gồm 8.809 PUBLISHED và 1.800 SKIPPED_EMPTY. Tổng số file là 13.662.
+- Gold khớp 196 dòng khi đối chiếu hai chiều, bỏ qua mã release. Khôi phục từ ZIP khớp bốn bảng. Ghi backup metadata mới tại data/cutover/live.dump. Hai attempt lịch sử còn trạng thái running trong metadata cũ nhưng không còn lease hiệu lực. Không chỉnh sửa lịch sử.
+- Bản sao watcher 642.622 thông báo đã đổi namespace trên bản sao, seed lại 12 ngày thay đổi. 603.877 đã ghi nhận và 38.745 đang chờ. 2.439 bản ghi còn lỗi Invalid financial publication metadata. Không suy diễn đã có kết quả mở thầu. Giữ nguyên SQLite gốc.
+- 612 test nhanh đạt, 73 bỏ chọn. Tách pytest khỏi .env vận hành, kiểm thêm đồ thị thật và kế hoạch lịch. Ruff, Pyright theo phạm vi và git diff --check đạt. Ổ còn khoảng 29 GB. Chưa thử mất máy hoặc khôi phục toàn bộ volume.
+
+## Vận hành và quay lại
+
+Từ gốc repo, chỉ chạy thủ công khi không có writer cạnh tranh.
+
+```bash
+docker compose ps
+systemctl --user status procurement-dagster.service
+infra/live/run.sh dagster schedule list -m procurement.orchestration.definitions
+infra/live/run.sh watch status
+infra/live/run.sh verify
+infra/live/run.sh ingest --resource project --date 2026-11-05 --dry-run --json
+infra/live/run.sh run
+bash infra/r6/bi.sh verify
+```
+
+Khi cần tạm ngừng, dừng lịch và đợi run đang thực hiện kết thúc trước khi dừng service. Nếu cần mở lại BI cũ, dùng `docker compose -f compose.legacy.yaml --env-file data/cutover/legacy.env start object-storage trino`. Nếu lỗi ở việc chuyển volume, dùng `bash infra/live/switch.sh previous` sau khi đã dừng writer và kiểm backup. Lệnh chuyển các container giữ volume về dự án trước, không đảo các commit. Kiểm lại Trino, mạng và dashboard. Giữ writer cũ tắt cho đến khi đối soát mọi commit phát sinh, kể cả project 05/11. Không ghi đè metadata bằng bản dump cũ. Không chạy superset-init cũ để khôi phục dashboard.
+
+## Kiểm tra sau cập nhật giao diện và Dagster ngày 19/12
+
+- **PASS** [Asset graph](http://127.0.0.1:3000/asset-groups). GraphQL trả về 35 asset và 3 lịch RUNNING. Sáu nguồn VNEPS → 21 bảng Silver → manifest Silver → 4 mart → gói Superset. Hai node NSO mô tả đầu vào đã nhập riêng. Các bảng trong mỗi lớp chạy chung một bước Spark để giữ nhất quán. Asset gói Superset không tự công bố dashboard.
+- **PASS** Run `7a692b66-9be5-445a-95cf-0daf4667814f` thành công trong 53 giây, 27 materialization, release giữ nguyên `v4_ed770794eeb24010a48eed4537ec53a9`. Đây là thời gian chạy lại khi không có commit mới. Job thủ công `verify_release` không gắn lịch, đã chạy thành công. Job có lịch vẫn có thể chạy tay.
+- **PASS** Superset đã truy vấn 50 biểu thức trên bốn dataset ghim snapshot, kiểm tra 4 năm, 46 tháng, 10 nhóm nhà thầu theo năm và 34 tỉnh cho năm 2024. Thị trường mặc định 2026, tab địa phương mặc định 2025. Tháng chỉ lọc biểu đồ tháng. Chưa kiểm tra trực quan sau đăng nhập. Chưa có đủ dữ liệu liên kết để kết luận về tiết kiệm theo mức cạnh tranh.
+- **PASS** Chromium duyệt ba bucket và trang thứ hai của `vneps/bid_opening_detail/`. 617 test ngoài thư mục Spark đạt, 73 test bỏ chọn. Chạy riêng regression Iceberg trên kho tạm, refresh rỗng trong batch hỗn hợp giữ nguyên dữ liệu Silver (1 test đạt, 33 giây). Ruff và Pyright theo phạm vi đạt.
+- **BLOCKED** Chưa xác nhận watcher với nguồn thật sau sửa. 2.439 thông báo trên 39 ngày có cùng lỗi metadata mở tài chính. Lỗi được ghi chung theo ngày. Nếu API trả đúng trường round nhưng dữ liệu không hợp lệ, giữ pending và hẹn lại ngày sau, tiếp tục ngày khác. Lỗi API, xác thực, lưu trữ hoặc commit chưa chắc chắn vẫn dừng. Không xóa cờ lỗi cũ.
+
+### Chạy bù
+
+Chọn partition ngày trong `bronze_backfill_job` hoặc dùng CLI sau để xem trước. Ngày kết thúc tính cả ngày đã chọn.
+
+```bash
+infra/live/run.sh ingest --resource all --start-date 2022-01-01 --end-date 2026-11-06 --dry-run --json
+```
+
+Kiểm 1.771 ngày, còn 17 cặp nguồn và ngày thiếu commit trong khoảng này. Bỏ `--dry-run` mới thực sự cào. Mặc định tái sử dụng commit, tránh `--refresh` trên toàn bộ lịch sử. Sau khi hoàn tất Bronze, chạy `infra/live/run.sh run` để xử lý các commit thay đổi. Đây là đồng bộ tăng dần. Không có job live tự xóa và dựng lại toàn bộ kho. Gold bắt đầu từ 2023, giới hạn tại `gold/period_v4.py`. Cần duyệt phạm vi mới, kiểm tra độ phủ, đối chiếu và kiểm tra khôi phục trước khi phát hành kỳ mới.
+
+### Dọn dự án
+
+Có thể dọn cache Python của Metabase. Đánh giá tách `orchestration/spark_lakehouse.py` và `gold/runner.py` sau khi thay thế nhánh Dagster cũ, CLI Gold cũ và các test phụ thuộc. Giữ `v4_shadow.py` vì pipeline đang dùng `_check_current`. Giữ compose, volume và dữ liệu phục hồi R5. Chưa xóa thành phần nào của hệ thống cũ.

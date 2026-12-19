@@ -1,0 +1,64 @@
+﻿gso_63,vneps_legacy,province_63,code_34,province_34,reporting_geography_key,members
+01,101,Thành phố Hà Nội,01,Hà Nội,GEO_VN34_01,1
+02,201,Tỉnh Hà Giang,08,Tuyên Quang,GEO_VN34_08,2
+04,203,Tỉnh Cao Bằng,04,Cao Bằng,GEO_VN34_04,1
+06,207,Tỉnh Bắc Kạn,19,Thái Nguyên,GEO_VN34_19,2
+08,211,Tỉnh Tuyên Quang,08,Tuyên Quang,GEO_VN34_08,2
+10,205,Tỉnh Lào Cai,15,Lào Cai,GEO_VN34_15,2
+11,301,Tỉnh Điện Biên,11,Điện Biên,GEO_VN34_11,1
+12,302,Tỉnh Lai Châu,12,Lai Châu,GEO_VN34_12,1
+14,303,Tỉnh Sơn La,14,Sơn La,GEO_VN34_14,1
+15,213,Tỉnh Yên Bái,15,Lào Cai,GEO_VN34_15,2
+16,219,Tỉnh Vĩnh Phúc,25,Phú Thọ,GEO_VN34_25,3
+17,305,Tỉnh Hòa Bình,25,Phú Thọ,GEO_VN34_25,3
+19,215,Tỉnh Thái Nguyên,19,Thái Nguyên,GEO_VN34_19,2
+20,209,Tỉnh Lạng Sơn,20,Lạng Sơn,GEO_VN34_20,1
+22,225,Tỉnh Quảng Ninh,22,Quảng Ninh,GEO_VN34_22,1
+24,221,Tỉnh Bắc Giang,24,Bắc Ninh,GEO_VN34_24,2
+25,217,Tỉnh Phú Thọ,25,Phú Thọ,GEO_VN34_25,3
+27,223,Tỉnh Bắc Ninh,24,Bắc Ninh,GEO_VN34_24,2
+30,107,Tỉnh Hải Dương,31,Hải Phòng,GEO_VN34_31,2
+31,103,Thành phố Hải Phòng,31,Hải Phòng,GEO_VN34_31,2
+33,109,Tỉnh Hưng Yên,33,Hưng Yên,GEO_VN34_33,2
+34,115,Tỉnh Thái Bình,33,Hưng Yên,GEO_VN34_33,2
+35,111,Tỉnh Hà Nam,37,Ninh Bình,GEO_VN34_37,3
+36,113,Tỉnh Nam Định,37,Ninh Bình,GEO_VN34_37,3
+37,117,Tỉnh Ninh Bình,37,Ninh Bình,GEO_VN34_37,3
+38,401,Tỉnh Thanh Hóa,38,Thanh Hóa,GEO_VN34_38,1
+40,403,Tỉnh Nghệ An,40,Nghệ An,GEO_VN34_40,1
+42,405,Tỉnh Hà Tĩnh,42,Hà Tĩnh,GEO_VN34_42,1
+44,407,Tỉnh Quảng Bình,44,Quảng Trị,GEO_VN34_44,2
+45,409,Tỉnh Quảng Trị,44,Quảng Trị,GEO_VN34_44,2
+46,411,Tỉnh Thừa Thiên Huế,46,Huế,GEO_VN34_46,1
+48,501,Thành phố Đà Nẵng,48,Đà Nẵng,GEO_VN34_48,2
+49,503,Tỉnh Quảng Nam,48,Đà Nẵng,GEO_VN34_48,2
+51,505,Tỉnh Quảng Ngãi,51,Quảng Ngãi,GEO_VN34_51,2
+52,507,Tỉnh Bình Định,52,Gia Lai,GEO_VN34_52,2
+54,509,Tỉnh Phú Yên,66,Đắk Lắk,GEO_VN34_66,2
+56,511,Tỉnh Khánh Hòa,56,Khánh Hòa,GEO_VN34_56,2
+58,705,Tỉnh Ninh Thuận,56,Khánh Hòa,GEO_VN34_56,2
+60,715,Tỉnh Bình Thuận,68,Lâm Đồng,GEO_VN34_68,3
+62,601,Tỉnh Kon Tum,51,Quảng Ngãi,GEO_VN34_51,2
+64,603,Tỉnh Gia Lai,52,Gia Lai,GEO_VN34_52,2
+66,605,Tỉnh Đắk Lắk,66,Đắk Lắk,GEO_VN34_66,2
+67,606,Tỉnh Đắk Nông,68,Lâm Đồng,GEO_VN34_68,3
+68,703,Tỉnh Lâm Đồng,68,Lâm Đồng,GEO_VN34_68,3
+70,707,Tỉnh Bình Phước,75,Đồng Nai,GEO_VN34_75,2
+72,709,Tỉnh Tây Ninh,80,Tây Ninh,GEO_VN34_80,2
+74,711,Tỉnh Bình Dương,79,Hồ Chí Minh,GEO_VN34_79,3
+75,713,Tỉnh Đồng Nai,75,Đồng Nai,GEO_VN34_75,2
+77,717,Tỉnh Bà Rịa - Vũng Tàu,79,Hồ Chí Minh,GEO_VN34_79,3
+79,701,Thành phố Hồ Chí Minh,79,Hồ Chí Minh,GEO_VN34_79,3
+80,801,Tỉnh Long An,80,Tây Ninh,GEO_VN34_80,2
+82,807,Tỉnh Tiền Giang,82,Đồng Tháp,GEO_VN34_82,2
+83,811,Tỉnh Bến Tre,86,Vĩnh Long,GEO_VN34_86,3
+84,817,Tỉnh Trà Vinh,86,Vĩnh Long,GEO_VN34_86,3
+86,809,Tỉnh Vĩnh Long,86,Vĩnh Long,GEO_VN34_86,3
+87,803,Tỉnh Đồng Tháp,82,Đồng Tháp,GEO_VN34_82,2
+89,805,Tỉnh An Giang,91,An Giang,GEO_VN34_91,2
+91,813,Tỉnh Kiên Giang,91,An Giang,GEO_VN34_91,2
+92,815,Thành phố Cần Thơ,92,Cần Thơ,GEO_VN34_92,3
+93,816,Tỉnh Hậu Giang,92,Cần Thơ,GEO_VN34_92,3
+94,819,Tỉnh Sóc Trăng,92,Cần Thơ,GEO_VN34_92,3
+95,821,Tỉnh Bạc Liêu,96,Cà Mau,GEO_VN34_96,2
+96,823,Tỉnh Cà Mau,96,Cà Mau,GEO_VN34_96,2

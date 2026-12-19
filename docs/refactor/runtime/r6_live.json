@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-19",
+  "cutoff": "2026-10-31",
+  "mode": "manual / Spark local[3]",
+  "database": "procurement_green",
+  "storage": {
+    "after_cutoff": {
+      "bid_opening": 6,
+      "contract_performance": 2,
+      "contractor_result": 2,
+      "khlcnt": 2,
+      "notify_contractor": 2,
+      "project": 4
+    },
+    "changed_or_missing": {},
+    "extra_files": 0,
+    "files": 13661,
+    "gold_unchanged": true,
+    "pointers": 10608,
+    "roots": {
+      "bronze": [
+        "bronze/nso",
+        "bronze/vneps"
+      ],
+      "gold": [
+        "gold/.iceberg_staged",
+        "gold/mart",
+        "gold/shadow_r5_recovery",
+        "gold/shadow_v4_ytd"
+      ],
+      "silver": [
+        "silver/nso",
+        "silver/shadow_nso",
+        "silver/shadow_vneps",
+        "silver/vneps"
+      ]
+    },
+    "unmapped_or_changed_files": 0
+  },
+  "silver": {
+    "release": "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a"
+  },
+  "nso": {
+    "release": "1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee",
+    "snapshot": 408206007621212517,
+    "rows": 3540,
+    "status": "PUBLISHED"
+  },
+  "gold": {
+    "bundle": "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a-1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee.zip",
+    "nso": "1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee",
+    "pins": {
+      "mart.v4_bidder_cohort": 6638494762864254330,
+      "mart.v4_country_month": 827485830745143000,
+      "mart.v4_country_year": 2045153296978151738,
+      "mart.v4_province_year": 782833101545667463
+    },
+    "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+    "silver": "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a"
+  },
+  "compare": {
+    "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+    "results": {
+      "v4_country_year": [
+        4,
+        0,
+        0
+      ],
+      "v4_province_year": [
+        136,
+        0,
+        0
+      ],
+      "v4_country_month": [
+        46,
+        0,
+        0
+      ],
+      "v4_bidder_cohort": [
+        10,
+        0,
+        0
+      ]
+    }
+  },
+  "recovery": {
+    "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+    "backup": "v4_d1b492f02e6043cfabc22c3beff2d91f.zip"
+  },
+  "receipt_counts": {
+    "PUBLISHED": 8808,
+    "SKIPPED_EMPTY": 1800
+  },
+  "seed": {
+    "tables": 21,
+    "rows": 33277309
+  },
+  "runs": [
+    {
+      "run_id": "d8ab1957-7748-4085-84d4-671dbbce43cc",
+      "start": "07:45:22",
+      "end": "07:56:10",
+      "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+      "batches": [
+        {
+          "resource": "project",
+          "days": 4,
+          "rows": 1769
+        },
+        {
+          "resource": "khlcnt",
+          "days": 2,
+          "rows": 7378
+        },
+        {
+          "resource": "notice",
+          "days": 2,
+          "rows": 450
+        },
+        {
+          "resource": "contract_performance",
+          "days": 2,
+          "rows": 452
+        },
+        {
+          "resource": "contractor_result",
+          "days": 2,
+          "rows": 4183
+        },
+        {
+          "resource": "bid_opening",
+          "days": 6,
+          "rows": 328
+        }
+      ]
+    },
+    {
+      "run_id": "ff7dbb9c-5b0e-4162-b58c-c024086e60dc",
+      "start": "07:56:55",
+      "end": "07:57:41",
+      "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+      "batches": []
+    },
+    {
+      "run_id": "40910e38-9991-449a-af74-122be78691b8",
+      "start": "07:58:59",
+      "end": "07:59:49",
+      "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+      "batches": []
+    }
+  ],
+  "superset": [
+    "CHECK nam 4 28",
+    "CHECK ky 46 15",
+    "CHECK nhom 10 1",
+    "CHECK province 34 6",
+    "DASHBOARD 18 procurement-v4-v4_d1b492f02e6043cfabc22c3beff2d91f True"
+  ],
+  "tests": [
+    "610 passed, 73 deselected, 42 warnings in 15.90s",
+    "0 errors, 0 warnings, 0 informations"
+  ],
+  "sha256": {
+    "app.dump": "0d06487e2ce4c29879ffad1fd74416830f21e96f45e856d441097b773472d8ed",
+    "green-first.dump": "c7826da25803687edd36df87b03c57b3a965be1dd5d39aabe67be64aa630f692",
+    "superset-live.dump": "54d554d6e6a8c78482ff2efe7a5bc68a041d5f0920fbbab8288ac7d3fd331e9c",
+    "superset.dump": "fa2781124f8e320433b403c4a33258d72601facafd711648476518e1d11a7d84",
+    "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a-1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee.zip": "5bdeb4adf48e91193049237bb84fe8915b0f9d1cdbf56ce19bf05e1549a64ae7",
+    "v4_d1b492f02e6043cfabc22c3beff2d91f.zip": "88bc39c6e5459a3af9dae51e1a0eeecac84f6343b21728686f48dbfb3cf3d41f"
+  }
+}

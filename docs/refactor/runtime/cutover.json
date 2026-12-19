@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-19",
+  "dashboard_id": 18,
+  "serving": {
+    "bundle": "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a-1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee.zip",
+    "nso": "1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee",
+    "pins": {
+      "mart.v4_bidder_cohort": 6638494762864254330,
+      "mart.v4_country_month": 827485830745143000,
+      "mart.v4_country_year": 2045153296978151738,
+      "mart.v4_province_year": 782833101545667463
+    },
+    "release": "v4_d1b492f02e6043cfabc22c3beff2d91f",
+    "silver": "062d2ae4c3f666dee1acb093ad8be401d4d6895dfca51c35da948c974d433f9a"
+  },
+  "active": {
+    "bundle": "8dca5279bea4b1e244c94c70b09a64f4189f918e0781848c28763fdccb8e2361-1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee.zip",
+    "nso": "1e2fda6eab6d604cdc3073bfbc8c7cac0c928e052fad8d1f733b774c0422edee",
+    "pins": {
+      "mart.v4_bidder_cohort": 6638494762864254330,
+      "mart.v4_country_month": 827485830745143000,
+      "mart.v4_country_year": 2045153296978151738,
+      "mart.v4_province_year": 782833101545667463
+    },
+    "release": "v4_ed770794eeb24010a48eed4537ec53a9",
+    "silver": "8dca5279bea4b1e244c94c70b09a64f4189f918e0781848c28763fdccb8e2361"
+  },
+  "comparison": {
+    "release": "v4_ed770794eeb24010a48eed4537ec53a9",
+    "results": {
+      "v4_country_year": [
+        4,
+        0,
+        0
+      ],
+      "v4_province_year": [
+        136,
+        0,
+        0
+      ],
+      "v4_country_month": [
+        46,
+        0,
+        0
+      ],
+      "v4_bidder_cohort": [
+        10,
+        0,
+        0
+      ]
+    }
+  },
+  "restored": {
+    "release": "v4_ed770794eeb24010a48eed4537ec53a9",
+    "backup": "v4_ed770794eeb24010a48eed4537ec53a9.zip"
+  },
+  "source": {
+    "resource": "project",
+    "day": "2026-11-05",
+    "rows": 633,
+    "pages": 13,
+    "commit": "af3f6b77-572b-4585-9b9b-489f1f53c7eb",
+    "bytes": 825032,
+    "sha256_verified": true,
+    "rerun_reused": true
+  },
+  "bronze": {
+    "files": 13662,
+    "commits": 10609
+  },
+  "silver": {
+    "matching": 10609,
+    "published": 8809,
+    "skipped_empty": 1800
+  },
+  "watcher": {
+    "seeds": 1767,
+    "pending": 38745,
+    "captured": 603877,
+    "due_days": 1422,
+    "errors": {
+      "Invalid financial publication metadata": 2439
+    },
+    "gaps": 0
+  },
+  "dagster": {
+    "healthy_daemons": 6,
+    "schedules": [
+      "Schedule: bronze_daily_schedule [RUNNING]",
+      "Schedule: layered_daily [RUNNING]",
+      "Schedule: opening_daily [RUNNING]"
+    ],
+    "incremental_run": "b71b58c9-37cf-4476-b1f3-945ac80e8bf6"
+  },
+  "bi": [
+    "CHECK nam 4 28",
+    "CHECK ky 46 15",
+    "CHECK nhom 10 1",
+    "CHECK province 34 6",
+    "DASHBOARD 18 procurement-v4-v4_d1b492f02e6043cfabc22c3beff2d91f True"
+  ],
+  "tests": "612 passed, 73 deselected, 42 warnings in 10.56s",
+  "db_backup_sha256": "8013ed2ae1c8a0139c8d265c78f55d10df2f3bf3e7ad8d8e3ba90efabd4352dd"
+}

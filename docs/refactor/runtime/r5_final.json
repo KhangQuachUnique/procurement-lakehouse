@@ -1,0 +1,339 @@
+{
+  "date": "2026-12-19",
+  "environment": "shadow",
+  "cutoff": "2026-10-31",
+  "production_changed": false,
+  "bronze": {
+    "files": 13661,
+    "bytes": 15343605062
+  },
+  "nso": {
+    "release": "fff6f7b1ac3d02bbde6082aa6562d712d45e93fb1f8c8ed0c23bcbedb01a2c70",
+    "snapshot": 7882154710629883830,
+    "rows": 3540,
+    "status": "PUBLISHED",
+    "bundle": "71d3708140b545c2ce908c6962d9019da00196fb6c31d9aed749b31e00e31a4d"
+  },
+  "seed": {
+    "award_contractor": {
+      "source": 3393829771057955658,
+      "snapshot": 3956291064715512513,
+      "rows": 3552546,
+      "hash_sum": "4756155753093595287536"
+    },
+    "award_lot": {
+      "source": 6589089784434973786,
+      "snapshot": 3103461188894326237,
+      "rows": 3760866,
+      "hash_sum": "7426053886710571044005"
+    },
+    "contract_performance_revision": {
+      "source": 6491546452837928019,
+      "snapshot": 2800874177049813800,
+      "rows": 79065,
+      "hash_sum": "-2145868999195421193890"
+    },
+    "contract_revision": {
+      "source": 7387430752890854350,
+      "snapshot": 1276692095872119636,
+      "rows": 79509,
+      "hash_sum": "-429613007400370307686"
+    },
+    "notice_location": {
+      "source": 3604608815077802967,
+      "snapshot": 1436757690039197868,
+      "rows": 706324,
+      "hash_sum": "-4515694140303256918355"
+    },
+    "notice_lot": {
+      "source": 3844585801203192253,
+      "snapshot": 3096194131748100938,
+      "rows": 2334378,
+      "hash_sum": "-10952796722216831823692"
+    },
+    "notice_reoffer_submission": {
+      "source": 606155681002994540,
+      "snapshot": 1608938880127376919,
+      "rows": 344211,
+      "hash_sum": "-640522995719271757297"
+    },
+    "notice_revision": {
+      "source": 7659926017216566459,
+      "snapshot": 7724201997822138458,
+      "rows": 656340,
+      "hash_sum": "1914837250061699269579"
+    },
+    "opening_lot_submission": {
+      "source": 3240486328948323515,
+      "snapshot": 7486087918537371383,
+      "rows": 3518896,
+      "hash_sum": "5438176770711489580928"
+    },
+    "opening_phase": {
+      "source": 1949251261512034653,
+      "snapshot": 702464180196799859,
+      "rows": 688240,
+      "hash_sum": "2256217126313153157330"
+    },
+    "opening_revision": {
+      "source": 4620510003619304024,
+      "snapshot": 6385815931512331079,
+      "rows": 603795,
+      "hash_sum": "5236751966808083180995"
+    },
+    "opening_submission": {
+      "source": 7309031126162642440,
+      "snapshot": 5810977266751797637,
+      "rows": 1553755,
+      "hash_sum": "-4661664865041796770894"
+    },
+    "package_location": {
+      "source": 2254692868309985497,
+      "snapshot": 1817662329384717974,
+      "rows": 3108666,
+      "hash_sum": "4805277615278103624127"
+    },
+    "package_lot": {
+      "source": 5010230141949559081,
+      "snapshot": 1973203022335023828,
+      "rows": 4994076,
+      "hash_sum": "-1074526067668524998616"
+    },
+    "package_revision": {
+      "source": 9197855423406081496,
+      "snapshot": 4611549667389571896,
+      "rows": 3038574,
+      "hash_sum": "11754480742832362378203"
+    },
+    "plan_revision": {
+      "source": 3675229737812987655,
+      "snapshot": 8443008749318431781,
+      "rows": 1392592,
+      "hash_sum": "3744747793022036508240"
+    },
+    "project_location": {
+      "source": 7982853563570363854,
+      "snapshot": 680431655560060302,
+      "rows": 335163,
+      "hash_sum": "1697042170151187592760"
+    },
+    "project_revision": {
+      "source": 4968190315437650137,
+      "snapshot": 6790081142121974030,
+      "rows": 321596,
+      "hash_sum": "2151023576994416301432"
+    },
+    "silver_dq_issues": {
+      "source": 2439589985474208170,
+      "snapshot": 6022789106494096812,
+      "rows": 105378,
+      "hash_sum": "429256699044313318820"
+    },
+    "silver_quarantine": {
+      "source": 19862934172390874,
+      "snapshot": 80219389327854181,
+      "rows": 23,
+      "hash_sum": "33800993709948011119"
+    },
+    "result_revision": {
+      "source": 4577728139447988446,
+      "snapshot": 4844648892650290678,
+      "rows": 2081011,
+      "hash_sum": "2809072060110062273276"
+    }
+  },
+  "silver": {
+    "release": "f4ef81d031392a47ac54a31990adf116f5100ba5fcac588b039b734871a935f6",
+    "pins": {
+      "award_contractor": 8548353308837711935,
+      "award_lot": 7453937217909571912,
+      "contract_performance_revision": 2800874177049813800,
+      "contract_revision": 1276692095872119636,
+      "notice_location": 1436757690039197868,
+      "notice_lot": 3096194131748100938,
+      "notice_reoffer_submission": 1608938880127376919,
+      "notice_revision": 7724201997822138458,
+      "opening_lot_submission": 8204865054638337983,
+      "opening_phase": 7335181338392980285,
+      "opening_revision": 1942314031298724006,
+      "opening_submission": 6156228577515282739,
+      "package_location": 1817662329384717974,
+      "package_lot": 1973203022335023828,
+      "package_revision": 4611549667389571896,
+      "plan_revision": 8443008749318431781,
+      "project_location": 680431655560060302,
+      "project_revision": 6790081142121974030,
+      "result_revision": 6171419483245305597,
+      "silver_dq_issues": 1026446103539183319,
+      "silver_quarantine": 5117780440614257880
+    },
+    "days": 10590
+  },
+  "checks": {
+    "s02": {
+      "repeated": 68,
+      "extra": 68,
+      "same_day": 0,
+      "changed_content": 0,
+      "changed_key": 0
+    },
+    "g07": [
+      {
+        "yr": 2024,
+        "different_result": true,
+        "different_notice": false,
+        "different_version": false,
+        "different_bid": false,
+        "missing_id": false,
+        "groups_n": 1,
+        "lots": 4,
+        "vnd": "11819130000.000000"
+      },
+      {
+        "yr": 2025,
+        "different_result": false,
+        "different_notice": false,
+        "different_version": false,
+        "different_bid": false,
+        "missing_id": false,
+        "groups_n": 1,
+        "lots": 1,
+        "vnd": "618425000.000000"
+      },
+      {
+        "yr": 2025,
+        "different_result": true,
+        "different_notice": false,
+        "different_version": false,
+        "different_bid": false,
+        "missing_id": false,
+        "groups_n": 1,
+        "lots": 3,
+        "vnd": "641750000.000000"
+      },
+      {
+        "yr": 2025,
+        "different_result": true,
+        "different_notice": false,
+        "different_version": false,
+        "different_bid": false,
+        "missing_id": true,
+        "groups_n": 9,
+        "lots": 15,
+        "vnd": "3085059200.000000"
+      }
+    ],
+    "bronze_check": {
+      "notices": 12,
+      "revisions": 24,
+      "mismatches": 0
+    },
+    "rows": {
+      "v4_country_year": 4,
+      "v4_province_year": 136,
+      "v4_country_month": 46,
+      "v4_bidder_cohort": 10
+    },
+    "run": "v4_fdb97cc8c2da4afe8abc89281ea94e1f",
+    "recovery": "v4_de362a20c6bb40b3a6b47fcee71b2345",
+    "review": "review-8uabhwka"
+  },
+  "parity": {
+    "run": "v4_fdb97cc8c2da4afe8abc89281ea94e1f",
+    "rows": {
+      "v4_country_year": 4,
+      "v4_province_year": 136,
+      "v4_country_month": 46,
+      "v4_bidder_cohort": 10
+    }
+  },
+  "releases": {
+    "shadow_v4_ytd": {
+      "run": "v4_fdb97cc8c2da4afe8abc89281ea94e1f",
+      "snapshots": {
+        "shadow_v4_ytd.v4_bidder_cohort": 4905714341122813641,
+        "shadow_v4_ytd.v4_country_month": 5557939911567344008,
+        "shadow_v4_ytd.v4_country_year": 582814451633154317,
+        "shadow_v4_ytd.v4_province_year": 8456463325503427693
+      },
+      "fingerprint": "a2ca2dd57607afd8939ec9cfdd05453668691c06cd0a2f1b5b735ba4c1fcf157"
+    },
+    "shadow_r5_recovery": {
+      "run": "v4_de362a20c6bb40b3a6b47fcee71b2345",
+      "snapshots": {
+        "shadow_r5_recovery.v4_bidder_cohort": 8157027001823689636,
+        "shadow_r5_recovery.v4_country_month": 5883087547423814253,
+        "shadow_r5_recovery.v4_country_year": 297321642764169616,
+        "shadow_r5_recovery.v4_province_year": 4998054957178874710
+      },
+      "fingerprint": "a2ca2dd57607afd8939ec9cfdd05453668691c06cd0a2f1b5b735ba4c1fcf157"
+    }
+  },
+  "receipts": [
+    {
+      "resource": "bid_opening",
+      "published": 1475,
+      "preserved": 290,
+      "replay": 50
+    },
+    {
+      "resource": "contractor_result",
+      "published": 1506,
+      "preserved": 259,
+      "replay": 1
+    },
+    {
+      "resource": "contract_performance",
+      "published": 879,
+      "preserved": 886,
+      "replay": 0
+    },
+    {
+      "resource": "khlcnt",
+      "published": 1724,
+      "preserved": 41,
+      "replay": 0
+    },
+    {
+      "resource": "notice",
+      "published": 1475,
+      "preserved": 290,
+      "replay": 0
+    },
+    {
+      "resource": "project",
+      "published": 1735,
+      "preserved": 30,
+      "replay": 0
+    }
+  ],
+  "dagster": [
+    "20c3fc04-a5d8-4b67-b016-41a330f4dfe1",
+    "48dd5b25-a2d2-4755-8858-a67a42e3ceff"
+  ],
+  "same_release": {
+    "gold": true,
+    "silver": true
+  },
+  "trino_except_all": [
+    "v4_country_year",
+    "v4_province_year",
+    "v4_country_month",
+    "v4_bidder_cohort"
+  ],
+  "replay_rows": {
+    "contractor_result": "965",
+    "bid_opening": "16685"
+  },
+  "sha256": {
+    "backup.zip": "1456a99e6e87edcf6e4fad87c67162ff4cc212d4c1e616b87d34cf7012f76a18",
+    "preview.zip": "87c22115c72d9710567a970783cc616c1a40c7082dac2ec1e83819d2a3ff9cd9",
+    "review.zip": "df10e2e3aff1cb0e9be1256e12afa25488f55b56e4f02700b242344794e66998",
+    "shadow-v4.zip": "446bf7f7212382cc01a63145b76a8e01647958f02dd18c83db6f3c2f0a4259bf"
+  },
+  "tests": [
+    "605 passed, 73 deselected, 42 warnings in 14.76s",
+    "2 passed in 21.03s",
+    "0 errors, 0 warnings, 0 informations"
+  ]
+}

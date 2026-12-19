@@ -1,0 +1,450 @@
+{
+  "date": "2026-12-18",
+  "scope": "R5.1 shadow",
+  "silver_source_date": [
+    "2023-01-01",
+    "2025-12-31"
+  ],
+  "silver_history": [
+    {
+      "table": "plan_revision",
+      "history_id": "20261218_120835_00061_2ea87",
+      "history_size": 11,
+      "key": "revision_id",
+      "snapshots": [
+        5163641417692659030,
+        3675229737812987655
+      ],
+      "query": [
+        "20261218_120835_00062_2ea87",
+        "20261218_120838_00063_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          941509,
+          "8480EA4BF383EE43",
+          "DCC76F4181E6785D"
+        ],
+        [
+          1,
+          941509,
+          "8480EA4BF383EE43",
+          "DCC76F4181E6785D"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "package_revision",
+      "history_id": "20261218_120841_00064_2ea87",
+      "history_size": 11,
+      "key": "revision_id",
+      "snapshots": [
+        3848383552476259563,
+        9197855423406081496
+      ],
+      "query": [
+        "20261218_120841_00065_2ea87",
+        "20261218_120847_00066_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          2080209,
+          "5D1B5D696F152B37",
+          "D98D84254B5B7772"
+        ],
+        [
+          1,
+          2080209,
+          "5D1B5D696F152B37",
+          "D98D84254B5B7772"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "package_location",
+      "history_id": "20261218_120853_00067_2ea87",
+      "history_size": 11,
+      "key": "location_id",
+      "snapshots": [
+        7731875507393465455,
+        2254692868309985497
+      ],
+      "query": [
+        "20261218_120853_00068_2ea87",
+        "20261218_120856_00069_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          2174525,
+          "F76658CCE6CDF7AB",
+          "2CA97C72694268CC"
+        ],
+        [
+          1,
+          2174525,
+          "F76658CCE6CDF7AB",
+          "2CA97C72694268CC"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "notice_revision",
+      "history_id": "20261218_120857_00070_2ea87",
+      "history_size": 12,
+      "key": "revision_id",
+      "snapshots": [
+        719805892033357774,
+        7659926017216566459
+      ],
+      "query": [
+        "20261218_120858_00071_2ea87",
+        "20261218_120902_00072_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          501806,
+          "F228A608428808D6",
+          "664BBCE9B55B19AC"
+        ],
+        [
+          1,
+          501806,
+          "F228A608428808D6",
+          "664BBCE9B55B19AC"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "notice_location",
+      "history_id": "20261218_120905_00073_2ea87",
+      "history_size": 11,
+      "key": "location_id",
+      "snapshots": [
+        4141477712545552283,
+        3604608815077802967
+      ],
+      "query": [
+        "20261218_120905_00074_2ea87",
+        "20261218_120907_00075_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          550975,
+          "B74479945EE3AF2C",
+          "51F2F9CDBA04253E"
+        ],
+        [
+          1,
+          550975,
+          "B74479945EE3AF2C",
+          "51F2F9CDBA04253E"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "notice_lot",
+      "history_id": "20261218_120908_00076_2ea87",
+      "history_size": 11,
+      "key": "lot_id",
+      "snapshots": [
+        7241535650563096617,
+        3844585801203192253
+      ],
+      "query": [
+        "20261218_120908_00077_2ea87",
+        "20261218_120913_00078_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          1784867,
+          "0109D81CF2B3473B",
+          "B5FE69EC0921F70D"
+        ],
+        [
+          1,
+          1784867,
+          "0109D81CF2B3473B",
+          "B5FE69EC0921F70D"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "opening_revision",
+      "history_id": "20261218_120916_00079_2ea87",
+      "history_size": 5,
+      "key": "revision_id",
+      "snapshots": [
+        7561979421483607943,
+        4620510003619304024
+      ],
+      "query": [
+        "20261218_120916_00080_2ea87",
+        "20261218_120919_00081_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          473503,
+          "FEC4EC6F9702BE6E",
+          "B9E326DA1940D013"
+        ],
+        [
+          1,
+          473503,
+          "FEC4EC6F9702BE6E",
+          "B9E326DA1940D013"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "opening_phase",
+      "history_id": "20261218_120921_00082_2ea87",
+      "history_size": 5,
+      "key": "phase_id",
+      "snapshots": [
+        9042805838368881683,
+        1949251261512034653
+      ],
+      "query": [
+        "20261218_120921_00083_2ea87",
+        "20261218_120922_00084_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          542139,
+          "39C8BB308B096C7C",
+          "DA86C4AD113F5FAC"
+        ],
+        [
+          1,
+          542139,
+          "39C8BB308B096C7C",
+          "DA86C4AD113F5FAC"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "opening_submission",
+      "history_id": "20261218_120923_00085_2ea87",
+      "history_size": 5,
+      "key": "submission_id",
+      "snapshots": [
+        6783231851843829985,
+        7309031126162642440
+      ],
+      "query": [
+        "20261218_120923_00086_2ea87",
+        "20261218_120927_00087_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          1262859,
+          "4CE446B8808D2AE7",
+          "A819739D65E4E54D"
+        ],
+        [
+          1,
+          1262859,
+          "4CE446B8808D2AE7",
+          "A819739D65E4E54D"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "opening_lot_submission",
+      "history_id": "20261218_120929_00088_2ea87",
+      "history_size": 5,
+      "key": "lot_submission_id",
+      "snapshots": [
+        2808253898083723494,
+        3240486328948323515
+      ],
+      "query": [
+        "20261218_120929_00089_2ea87",
+        "20261218_120936_00090_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          3028068,
+          "06E7EC3B7511FC1F",
+          "28DAF9E810370A70"
+        ],
+        [
+          1,
+          3028068,
+          "06E7EC3B7511FC1F",
+          "28DAF9E810370A70"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "result_revision",
+      "history_id": "20261218_120941_00091_2ea87",
+      "history_size": 11,
+      "key": "revision_id",
+      "snapshots": [
+        5269925119544506916,
+        4577728139447988446
+      ],
+      "query": [
+        "20261218_120942_00092_2ea87",
+        "20261218_120950_00093_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          1422031,
+          "ABA9D2C974B8BFC8",
+          "D446D7861FEC1513"
+        ],
+        [
+          1,
+          1422031,
+          "ABA9D2C974B8BFC8",
+          "D446D7861FEC1513"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "award_lot",
+      "history_id": "20261218_120956_00094_2ea87",
+      "history_size": 11,
+      "key": "award_lot_id",
+      "snapshots": [
+        3210603585925371176,
+        6589089784434973786,
+        3245201549054950864,
+        4411272957855446284,
+        2825435893768884539
+      ],
+      "query": [
+        "20261218_120956_00095_2ea87",
+        "20261218_121001_00096_2ea87",
+        "20261218_121006_00097_2ea87",
+        "20261218_121009_00098_2ea87",
+        "20261218_121014_00099_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          2739803,
+          "1105F1A1FA9B1C5A",
+          "0A59DA77B0F57535"
+        ],
+        [
+          1,
+          2739803,
+          "1105F1A1FA9B1C5A",
+          "0A59DA77B0F57535"
+        ],
+        [
+          2,
+          2739803,
+          "1105F1A1FA9B1C5A",
+          "0A59DA77B0F57535"
+        ],
+        [
+          3,
+          2739803,
+          "1105F1A1FA9B1C5A",
+          "0A59DA77B0F57535"
+        ],
+        [
+          4,
+          2739803,
+          "1105F1A1FA9B1C5A",
+          "0A59DA77B0F57535"
+        ]
+      ],
+      "equal": true
+    },
+    {
+      "table": "award_contractor",
+      "history_id": "20261218_121018_00100_2ea87",
+      "history_size": 11,
+      "key": "award_contractor_id",
+      "snapshots": [
+        6713638845665565197,
+        3393829771057955658
+      ],
+      "query": [
+        "20261218_121018_00101_2ea87",
+        "20261218_121023_00102_2ea87"
+      ],
+      "rows": [
+        [
+          0,
+          2555574,
+          "4814F50754E5BF6C",
+          "CF69C028E64F80CD"
+        ],
+        [
+          1,
+          2555574,
+          "4814F50754E5BF6C",
+          "CF69C028E64F80CD"
+        ]
+      ],
+      "equal": true
+    }
+  ],
+  "controlled_plan_test": {
+    "counts": {
+      "v4_country_year": 3,
+      "v4_province_year": 102,
+      "v4_country_month": 36,
+      "v4_bidder_cohort": 6
+    },
+    "delta": {
+      "2025-01-01": [
+        1,
+        1036
+      ],
+      "2024-12-01": [
+        -2,
+        -2073
+      ]
+    },
+    "retry_stages": []
+  },
+  "parity_test": "1 passed in 101.15s (0:01:41)",
+  "fixture_scope": "Temporary plan, package and location snapshots. Other groups replay pinned R5 reductions.",
+  "live_change": "BLOCKED: no changed pair identified among samples",
+  "backup_comparison": {
+    "baseline_nso": "197149f4ac390829669fa96832202278dc4a765411136cfe99e64b1d28ca38fd",
+    "candidate_nso": "d7b4fe23158c5469c67a680760791dc912a3f668d318417e46272025d035c3eb",
+    "rows_equal_except_nso_release_id": {
+      "v4_country_month": 36,
+      "v4_country_year": 3,
+      "v4_province_year": 102,
+      "v4_bidder_cohort": 6
+    }
+  },
+  "checks": [
+    "FAULT_OK pre-commit FAILED, post-commit PUBLISHED, retry NO_OP",
+    "RESTORE_OK four tables, corrected month, partial refresh blocked, rollback",
+    "V4_OK {'shadow_v4.v4_bidder_cohort': 132367278836187234, 'shadow_v4.v4_country_month': 9022428290033572503, 'shadow_v4.v4_country_year': 5403616404430938646, 'shadow_v4.v4_province_year': 6326743815781032799} {'shadow_v4.v4_bidder_cohort': 6324874165614791930, 'shadow_v4.v4_country_month': 7178677117142724635, 'shadow_v4.v4_country_year': 7682525201843422277, 'shadow_v4.v4_province_year': 5842544517076015472} NO_OP, rollback 68 -> 102",
+    "SUPERSET_V4_OK 150 chart queries, 2 releases + preview, 34 provinces"
+  ],
+  "fast_tests": "581 passed, 73 deselected, 42 warnings in 12.44s"
+}
