@@ -126,3 +126,43 @@ def test_star_refuses_inactive_candidate_before_spark(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="inactive"):
             serving.refresh(spark, None, tmp_path)
     assert not spark.mock_calls
+
+
+def test_promotion_resumes_only_expected_descendants(monkeypatch):
+    from types import SimpleNamespace
+
+    from procurement.gold import star_serving as serving
+
+    monkeypatch.setattr(serving, "TABLES", ("fact_award",))
+
+    class Catalog:
+        main = 13
+        calls = 0
+
+        def sql(self, sql):
+            self.statement = sql
+            if sql.startswith("CALL"):
+                assert "gold.system.fast_forward('mart.fact_award', 'main', 'star_" in sql
+                self.calls += 1
+                self.main = 21
+            return self
+
+        def collect(self):
+            return [
+                SimpleNamespace(name="main", snapshot_id=self.main),
+                SimpleNamespace(name="star_" + "a" * 32, snapshot_id=21),
+            ]
+
+        def first(self):
+            return (self.main,)
+
+    spark = Catalog()
+    prior = {"fact_award": 13}
+    target = {"fact_award": 21}
+    serving.advance(spark, prior, target)
+    serving.advance(spark, prior, target)
+    assert spark.calls == 1
+    spark.main = 34
+    with pytest.raises(ValueError, match="Unexpected main"):
+        serving.advance(spark, prior, target)
+    assert spark.calls == 1

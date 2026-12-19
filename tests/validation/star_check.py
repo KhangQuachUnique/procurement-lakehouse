@@ -84,11 +84,17 @@ def profile(query, table, key, release_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--create-views", nargs="+", choices=VIEWS)
+    parser.add_argument(
+        "--mart",
+        action="store_true",
+        help="Check the promoted star or create missing views in gold.mart",
+    )
     args = parser.parse_args()
+    namespace = "gold.mart" if args.mart else NAMESPACE
     g = json.loads(Path("data/r6/serving.json").read_text())
 
     def query(sql):
-        return trino_query("http://127.0.0.1:38085", sql.replace("@.", NAMESPACE + "."))
+        return trino_query("http://127.0.0.1:38085", sql.replace("@.", namespace + "."))
 
     def live(name):
         table = "mart.v4_" + name
@@ -100,7 +106,7 @@ def main():
             if stmt.strip() and stmt.split()[2] in {
                 NAMESPACE + "." + name for name in args.create_views
             }:
-                query(stmt)
+                query(stmt.replace(NAMESPACE + ".", namespace + "."))
                 pending.remove(stmt.split()[2].split(".")[-1])
         if pending:
             raise ValueError(f"Missing view SQL {pending}")

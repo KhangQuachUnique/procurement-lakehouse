@@ -36,19 +36,22 @@ def dependencies(snapshots, nso):
     }
 
 
-def prepare(spark, root, g, snapshots):
+def prepare(spark, root, g, snapshots, *, live=False):
     # Initial reference is the reviewed, immutable V1 baseline. On subsequent runs
     # isolate changed facts on private branches until every aggregate reconciles.
-    path = root / f"{BI}.json"
+    namespace = "mart" if live else STAR
+    path = root / ("star_live.json" if live else f"{BI}.json")
     prior = json.loads(path.read_text()) if path.exists() else {}
     keys = dependencies(snapshots, g["nso"])
     if "dependencies" not in prior:
+        if live:
+            raise ValueError("Missing live star manifest")
         return baseline(spark, g), keys
     refs = dict(prior["inputs"])
     if set(refs) != set(TABLES):
         raise ValueError("Incomplete star manifest")
     for name in TABLES:
-        table = f"gold.{STAR}.{name}"
+        table = f"gold.{namespace}.{name}"
         if prior["dependencies"].get(name) == keys[name]:
             continue
         frame = build(spark, name, snapshots, g, archive=root / "nso")
@@ -77,11 +80,11 @@ def baseline(spark, g):
     return result
 
 
-def reductions(spark, root, g, snapshots, refs):
+def reductions(spark, root, g, snapshots, refs, namespace):
     def read(name):
         return (
             spark.read.option("snapshot-id", str(refs[name]))
-            .table(f"gold.{STAR}.{name}")
+            .table(f"gold.{namespace}.{name}")
             .withColumn("release_id", F.lit(g["release"]))
         )
 
@@ -258,33 +261,8 @@ def refresh(spark, engine, root):
     guard()
     snapshots = read_manifest(engine, "vneps", g["silver"])["snapshots"]
     refs, keys = prepare(spark, root, g, snapshots)
-    facts = economic_indicators(spark, root / "nso", g["nso"])
-
-    # The common V4 reducer needs extra NSO metadata (anchor, predecessor count).
-    # Admit that source only when it reproduces all long-form values and statuses.
-    def checked(name, expected):
-        actual = spark.read.option("snapshot-id", str(refs[name])).table(f"gold.{STAR}.{name}")
-        if name == "fact_economic_indicator":
-            actual = actual.withColumn("release_id", F.lit(g["release"]))
-        rows = actual.limit(len(expected) + 1).collect()
-        if not expected or len(rows) != len(expected) or set(map(tuple, rows)) != set(expected):
-            raise ValueError(f"Invalid dimensional input {name}")
-
-    checked("dim_geography", [(*r, "VN_34") for r in geographies()])
-    checked(
-        "fact_economic_indicator", [tuple(r) for r in economic(spark, g, facts=facts).collect()]
-    )
-    inputs = reductions(spark, root, g, snapshots, refs)
-    frames = build_annual_frames(inputs, facts, YEARS)
-    frames = {k: v.localCheckpoint(eager=True) for k, v in frames.items()}
-    for name, rows in _checked_rows(frames, YEARS).items():
-        table = "mart." + name
-        expected = (
-            spark.read.option("snapshot-id", str(g["pins"][table])).table("gold." + table).collect()
-        )
-        compare([r.asDict() for r in rows], [r.asDict() for r in expected])
-        print(name, len(rows), len(rows[0]), flush=True)
-
+    frames = star_frames(spark, root, g, snapshots, refs, live=False)
+    reconcile(spark, frames, g)
     guard()
     result = publish_annual(
         spark,
@@ -298,3 +276,110 @@ def refresh(spark, engine, root):
         before_publish=guard,
     )
     return refs, keys, result
+
+
+def star_frames(spark, root, g, snapshots, refs, *, live):
+    namespace = "mart" if live else STAR
+    facts = economic_indicators(spark, root / "nso", g["nso"])
+
+    # The common V4 reducer needs extra NSO metadata (anchor, predecessor count).
+    # Admit that source only when it reproduces all long-form values and statuses.
+    def checked(name, expected):
+        actual = spark.read.option("snapshot-id", str(refs[name])).table(f"gold.{namespace}.{name}")
+        if name == "fact_economic_indicator":
+            actual = actual.withColumn("release_id", F.lit(g["release"]))
+        rows = actual.limit(len(expected) + 1).collect()
+        if not expected or len(rows) != len(expected) or set(map(tuple, rows)) != set(expected):
+            raise ValueError(f"Invalid dimensional input {name}")
+
+    checked("dim_geography", [(*r, "VN_34") for r in geographies()])
+    checked(
+        "fact_economic_indicator", [tuple(r) for r in economic(spark, g, facts=facts).collect()]
+    )
+    inputs = reductions(spark, root, g, snapshots, refs, namespace)
+    frames = build_annual_frames(inputs, facts, YEARS)
+    frames = {k: v.localCheckpoint(eager=True) for k, v in frames.items()}
+    return frames
+
+
+def reconcile(spark, frames, g):
+    for name, rows in _checked_rows(frames, YEARS).items():
+        table = "mart." + name
+        expected = (
+            spark.read.option("snapshot-id", str(g["pins"][table])).table("gold." + table).collect()
+        )
+        compare([r.asDict() for r in rows], [r.asDict() for r in expected])
+        print(name, len(rows), len(rows[0]), flush=True)
+
+
+def advance(spark, prior, refs):
+    """Move only private descendants of the previously accepted main snapshots."""
+    for name in TABLES:
+        table = f"gold.mart.{name}"
+        branches = {
+            r.name: r.snapshot_id
+            for r in spark.sql(f"SELECT name,snapshot_id FROM {table}.refs").collect()
+        }
+        if branches["main"] == refs[name]:
+            continue
+        if branches["main"] != prior[name]:
+            raise ValueError(f"Unexpected main snapshot on {table}")
+        branch = next(k for k, v in branches.items() if k.startswith("star_") and v == refs[name])
+        if len(branch) != 37 or not branch[5:].isalnum():
+            raise ValueError("Invalid branch")
+        spark.sql(f"CALL gold.system.fast_forward('mart.{name}', 'main', '{branch}')").collect()
+        if (
+            spark.sql(f"SELECT snapshot_id FROM {table}.refs WHERE name='main'").first()[0]
+            != refs[name]
+        ):
+            raise RuntimeError(f"Failed to advance {table}")
+
+
+def live_refresh(spark, engine, root, snapshots, silver, nso, before_publish, record):
+    """Hold layered/vneps for the entire call. The dashboard reads immutable aggregate pins."""
+    import hashlib
+
+    from procurement.gold.annual_v4 import OUTPUTS
+
+    previous = json.loads((root / "star_live.json").read_text())
+    # Resume an interrupted main-branch promotion before accepting another release.
+    if "previous" in previous:
+        advance(spark, previous["previous"], previous["inputs"])
+        previous.pop("previous")
+        record(root, "star_live", previous)
+
+    keys = {mode: stage_key(mode, snapshots, "silver.vneps", YTD) for mode in OUTPUTS}
+    source = hashlib.sha256(json.dumps(keys, sort_keys=True).encode()).hexdigest()
+    g = {"release": source, "nso": nso}
+    refs, deps = prepare(spark, root, g, snapshots, live=True)
+    frames = star_frames(spark, root, g, snapshots, refs, live=True)
+    old = json.loads((root / "gold.json").read_text())
+    active = GoldReleaseStore(engine).active("mart")
+    if (old["silver"], old["nso"], old["release"], old["pins"]) == (
+        silver,
+        nso,
+        active.run_id,
+        active.snapshots,
+    ) and previous["inputs"] == refs:
+        reconcile(spark, frames, old)
+        before_publish()
+        result = active
+    else:
+        result = publish_annual(
+            spark,
+            engine,
+            frames,
+            namespace="mart",
+            years=YEARS,
+            silver_snapshots=snapshots,
+            catalog="gold",
+            silver_namespace="vneps",
+            before_publish=before_publish,
+        )
+    doc = {"release": result.run_id, "dependencies": deps, "inputs": refs}
+    if refs != previous["inputs"]:
+        record(root, "star_live", {**doc, "previous": previous["inputs"]})
+    advance(spark, previous["inputs"], refs)
+    if doc != previous:
+        record(root, "star_live", doc)
+    return result, refs

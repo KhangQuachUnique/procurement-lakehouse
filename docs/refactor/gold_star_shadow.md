@@ -1,6 +1,17 @@
-# Gold dạng sao trên shadow
+# Gold dạng sao trong gold.mart
 
 Bản thử nghiệm `gold.shadow_star_v1` đọc snapshot Silver VNEPS và bản NSO của release `v4_ed770794eeb24010a48eed4537ec53a9`. Cửa sổ báo cáo từ 01/01/2023 đến 31/10/2026. NSO dừng ở năm 2025. Bốn bảng `gold.mart.v4_*` vẫn phục vụ Dashboard 21.
+
+## Production từ 19/12/2026
+
+**PASS** Job `sync_silver_gold` đã chuyển sang `gold.mart`. Dagster chạy Silver → 5 fact và dim_geography → 4 bảng tổng hợp → bundle. Trino phục vụ thêm dim_date, dim_sector, dim_procurement_method và vw_bidder_cohort qua view. Các phần về shadow dưới đây lưu bằng chứng trước chuyển đổi.
+
+- Đã chạy thực tế `0085a74a-0c84-40f4-beeb-c72a9e9957bd` trong 82 giây trên Spark local[2], driver 4 GiB. Cấu hình máy và mẫu môi trường dùng cùng thông số. Sáu bảng dữ liệu mới chiếm khoảng 572 MiB. Không xóa bảng hoặc snapshot cũ.
+- Kiểm tra đủ 196 dòng tổng hợp và mọi cột nghiệp vụ trước khi bật luồng. Đầu vào không đổi nên giữ nguyên release và 4 snapshot [Dashboard 21](http://127.0.0.1:8088/superset/dashboard/21/). Trình duyệt mở 6 tab, 77 phản hồi truy vấn thành công, không có cảnh báo lỗi. Không import bản dashboard trùng.
+- Sau khi khởi động lại Dagster, API xác nhận 3 lịch RUNNING lúc 08h, 09h và 10h. Đã mô phỏng tick không gửi job. Lệnh `infra/live/run.sh verify` đạt. Chạy lại 33 kiểm thử BI, Dagster, Star và 5 kiểm thử Spark.
+- `data/r6/star_live.json` lưu snapshot đầu vào của 4 bảng tổng hợp và dấu nhận dạng nguồn. Chỉ tính lại bảng bị ảnh hưởng trên branch riêng, từ chối bảng rỗng. Sau nghiệm thu, chuyển main bằng fast-forward. Nếu còn khóa `previous`, chạy lại job để hoàn thành phần bị ngắt. Khi main khác cả snapshot trước và sau, dừng để đối soát. Chuyển main từng bảng không nguyên tử giữa các bảng. Truy vấn liên bảng cần dùng đúng tập pin. Dashboard tiếp tục đọc snapshot đã công bố, không tự chuyển theo main.
+- Khởi tạo một lần bằng `infra/live/bootstrap_star.py` từ bản shadow đã duyệt, sau đó `python -m tests.validation.star_check --mart --create-views dim_date dim_sector dim_procurement_method vw_bidder_cohort`, `python -m tests.validation.star_check --mart` và `infra/live/verify_star.py`. Dùng Python của venv với PYTHONPATH=src:. tại gốc repo. Bài kiểm tra chuyển lần đầu đối chiếu release gốc của bản sao. Sau cập nhật dùng `infra/live/verify_star.py` để đối chiếu các pin hiện hành.
+- Nếu cần quay lại luồng cũ, tạm dừng lịch layered_daily, đợi hết run, triển khai lại bản `1e20bb5` từ checkout riêng với cùng cấu hình kho, nạp lại Dagster và kiểm tra release trước khi bật lịch. Giữ nguyên các snapshot, manifest và URL đang phục vụ. Xem [quy trình khôi phục](cutover.md) nếu đã phát hành dashboard khác.
 
 ## Sơ đồ truy vấn
 
@@ -88,7 +99,3 @@ Job thủ công `verify_star_dashboard` đọc `gold.json` của bản ứng vi�
 - **PASS** `.venv/bin/python -m tests.validation.star_dashboard` chạy SQL của 69 biểu đồ qua Trino với 12 dataset và 6 bộ lọc mặc định. Phép thử này không kiểm tra trình duyệt.
 - **PASS** `.venv/bin/python -m tests.validation.star_recovery` dùng namespace riêng `shadow_star_recovery`. Nạp tập con đến 2025 của bản hiện tại, thêm kỳ 2026, gây lỗi trước khi chuyển con trỏ, xác minh bản cũ, chạy lại và so với toàn bộ bản đầy đủ. Đã rollback rồi khôi phục bản mới. Đây là phép thử cập nhật partition, không phải tái dựng lịch sử tại thời điểm cuối 2025. Chạy lại cần namespace thử trống, giữ nguyên bằng chứng cũ.
 - **PASS** Ép thay đổi dấu nhận dạng đầu vào NSO trong bản sao tạm của manifest. Chỉ `fact_economic_indicator` tạo snapshot mới `7932063370339592265` trên branch thử. Khớp 324 dòng và cả 6 snapshot main giữ nguyên. Chưa có release VNEPS mới để đo tải khi nhiều fact thay đổi đồng thời.
-
-### Phạm vi phê duyệt tiếp theo
-
-Shadow đạt đối soát cho dữ liệu hiện có. Cần phê duyệt riêng trước khi import bản nháp lên Superset đang dùng, kiểm tra tương tác trong trình duyệt và thay đổi lịch production. Job kiểm chứng dùng snapshot Silver của bản Gold ứng viên trước khi đổi dashboard. Để thay luồng cũ cần giữ kiểm tra tương đương trong giai đoạn chạy song song và chỉ đổi đường dẫn dashboard sau nghiệm thu. Khi phát hiện sai lệch, tiếp tục phục vụ Dashboard 21 với manifest cũ. Không xóa nhánh hoặc snapshot trong quá trình này.

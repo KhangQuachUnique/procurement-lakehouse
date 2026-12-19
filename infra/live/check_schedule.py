@@ -14,6 +14,7 @@ if names != {
     "bronze_backfill_job",
     "sync_silver_gold",
     "verify_release",
+    "verify_star_dashboard",
     "bid_opening_watcher_job",
 }:
     raise ValueError("Unexpected jobs")

@@ -33,7 +33,7 @@ def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
             raise ValueError("simulated publication failure")
         if layer == "silver":
             return "silver-pin", dict.fromkeys(layered.SILVER, 123)
-        return "gold-pin", {"mart." + k: 456 for k in layered.GOLD}
+        return "gold-pin", {"mart." + k: 456 for k in layered.GOLD | layered.STAR_KEYS}
 
     monkeypatch.setattr(layered, "execute", execute)
     result = defs.resolve_job_def("sync_silver_gold").execute_in_process(raise_on_error=False)
@@ -52,7 +52,9 @@ def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
         )
     else:
         assert result.output_for_node("build_gold_marts", "dashboard_bundle") == "gold-pin"
-        assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values()) | {
+        assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values()) | set(
+            layered.STAR_KEYS.values()
+        ) | {
             layered.RELEASE,
             layered.AssetKey(["bi", "superset_bundle"]),
         }

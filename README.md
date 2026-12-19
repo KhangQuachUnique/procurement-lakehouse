@@ -17,7 +17,7 @@ Ba lịch chạy độc lập. Trong job đồng bộ, Gold chỉ chạy khi Sil
 
 - **Bronze** lưu Parquet tại [bronze/vneps](http://127.0.0.1:8888/buckets/bronze/vneps/) và tài liệu nguồn tại [bronze/nso](http://127.0.0.1:8888/buckets/bronze/nso/). Tra commit hiện hành qua PostgreSQL.
 - **Silver** có 21 bảng VNEPS và một bảng quan sát NSO nhập riêng. Mỗi release VNEPS ghi lại các snapshot đầu vào.
-- **Gold** phục vụ bốn bảng tại [gold/mart](http://127.0.0.1:8888/buckets/gold/mart/). Dashboard dùng 12 dataset ảo trên các snapshot cố định.
+- **Gold** có [5 fact, 4 dimension và 1 view cohort](docs/refactor/gold_star_shadow.md) cùng 4 bảng tổng hợp phục vụ Superset tại [gold/mart](http://127.0.0.1:8888/buckets/gold/mart/). Dashboard dùng 12 dataset ảo trên các snapshot cố định.
 
 ## Kiểm tra trên máy đã triển khai
 

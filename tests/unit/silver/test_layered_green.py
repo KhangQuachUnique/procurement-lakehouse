@@ -78,6 +78,7 @@ def test_table_dependencies_are_scoped():
     assert len(layered.SOURCES["silver_quarantine"]) == 6
     dep = layered.build_gold_marts.asset_deps
     assert layered.NSO in dep[layered.GOLD["v4_province_year"]]
-    assert layered.SILVER["plan_revision"] in dep[layered.GOLD["v4_country_month"]]
+    assert layered.SILVER["plan_revision"] in dep[layered.STAR_KEYS["fact_procurement_plan"]]
+    assert layered.STAR_KEYS["fact_procurement_plan"] in dep[layered.GOLD["v4_country_month"]]
     assert layered.SILVER["project_revision"] not in dep[layered.GOLD["v4_bidder_cohort"]]
     assert dep[layered.AssetKey(["bi", "superset_bundle"])] == set(layered.GOLD.values())
