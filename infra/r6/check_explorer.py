@@ -6,7 +6,6 @@ import sys
 import zipfile
 
 import yaml
-from superset.app import create_app  # pyright: ignore[reportMissingImports]
 
 
 def verify(dash, path):
@@ -52,57 +51,58 @@ def verify(dash, path):
         for k in ("x_axis", "groupby", "entity", "series", "metrics", "metric", "x", "y", "size"):
             if params.get(k) != spec["params"].get(k):
                 raise ValueError("Chart mapping mismatch " + chart.slice_name)
-        p = spec["params"]
-        cols = (
-            ([p["x_axis"]] if "x_axis" in p else [])
-            + p.get("groupby", [])
-            + p.get("entity", [])
-            + p.get("series", [])
-        )
-        names = p.get("metrics", []) + [p[k] for k in ("metric", "x", "y", "size") if k in p]
-        fields = {c["column_name"] for c in source["columns"]}
-        conditions = [
-            k + "='" + val.replace("'", "''") + "'" for k, val in defaults.items() if k in fields
-        ]
-        sql = (
-            "SELECT "
-            + ",".join(cols + [metrics[k] for k in names])
-            + " FROM ("
-            + source["sql"]
-            + ") d"
-        )
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
-        if cols:
-            sql += " GROUP BY " + ",".join(cols)
         with ds.database.get_sqla_engine() as engine, engine.connect() as conn:
-            rows = conn.exec_driver_sql(sql).fetchall()
-        if not rows or ("thang" in cols and len(rows) != 46):
-            raise ValueError("Missing rows " + chart.slice_name)
-        for row in rows:
-            for metric, value in zip(names, row[len(cols) :], strict=True):
-                # The first year in the release has no prior-year observations.
-                if (
-                    "thang" in cols
-                    and row[cols.index("thang")].startswith("2023-")
-                    and (
-                        metric == "previous"
-                        or metric.startswith("old_")
-                        or metric.endswith("_growth")
-                    )
-                ):
-                    if value is not None:
-                        raise ValueError("Unexpected comparison before 2023")
-                    continue
-                if value is None or not math.isfinite(float(value)):
-                    raise ValueError("Invalid result " + chart.slice_name + " " + metric)
+            check_chart(spec, source, defaults, lambda sql: conn.exec_driver_sql(sql).fetchall())
         checked.add(str(ds.uuid))
     if checked != set(sources):
         raise ValueError("Missing datasets")
     print("CHECK", len(charts), len(checked), defaults)
 
 
+def check_chart(spec, source, defaults, query):
+    metrics = {m["metric_name"]: m["expression"] for m in source["metrics"]}
+    p = spec["params"]
+    cols = (
+        ([p["x_axis"]] if "x_axis" in p else [])
+        + p.get("groupby", [])
+        + p.get("entity", [])
+        + p.get("series", [])
+    )
+    names = p.get("metrics", []) + [p[k] for k in ("metric", "x", "y", "size") if k in p]
+    fields = {c["column_name"] for c in source["columns"]}
+    conditions = [
+        k + "='" + val.replace("'", "''") + "'" for k, val in defaults.items() if k in fields
+    ]
+    sql = (
+        "SELECT " + ",".join(cols + [metrics[k] for k in names]) + " FROM (" + source["sql"] + ") d"
+    )
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    if cols:
+        sql += " GROUP BY " + ",".join(cols)
+    rows = query(sql)
+    if not rows or ("thang" in cols and len(rows) != 46):
+        raise ValueError("Missing rows " + spec["slice_name"])
+    for row in rows:
+        for metric, value in zip(names, row[len(cols) :], strict=True):
+            # The first year in the release has no prior-year observations.
+            if (
+                "thang" in cols
+                and row[cols.index("thang")].startswith("2023-")
+                and (
+                    metric == "previous" or metric.startswith("old_") or metric.endswith("_growth")
+                )
+            ):
+                if value is not None:
+                    raise ValueError("Unexpected comparison before 2023")
+                continue
+            if value is None or not math.isfinite(float(value)):
+                raise ValueError("Invalid result " + spec["slice_name"] + " " + metric)
+
+
 def main(mode, tag, path):
+    from superset.app import create_app  # pyright: ignore[reportMissingImports]
+
     with create_app().app_context():
         from superset.extensions import db  # pyright: ignore[reportMissingImports]
         from superset.models.dashboard import Dashboard  # pyright: ignore[reportMissingImports]

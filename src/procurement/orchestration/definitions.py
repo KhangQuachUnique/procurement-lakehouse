@@ -27,6 +27,7 @@ from procurement.orchestration.layered import (
     verify_release,
 )
 from procurement.orchestration.resources import object_storage
+from procurement.orchestration.star import external, reconcile_star, star_job
 from procurement.orchestration.watcher import bid_opening_watcher_job
 from procurement.silver.runner import _create_pg_engine
 
@@ -90,12 +91,14 @@ transform = ScheduleDefinition(
 defs = Definitions(
     assets=[
         *bronze_assets,
+        *external,
+        reconcile_star,
         AssetSpec(["bronze", "nso"], group_name="nso"),
         AssetSpec(NSO, deps=[AssetKey(["bronze", "nso"])], group_name="silver"),
         sync_silver_tables,
         build_gold_marts,
     ],
-    jobs=[bronze_job, bid_opening_watcher_job, transform_job, verify_release],
+    jobs=[bronze_job, bid_opening_watcher_job, transform_job, verify_release, star_job],
     schedules=[bronze_daily_schedule, watcher, transform],
     resources={"object_storage": object_storage},
 )

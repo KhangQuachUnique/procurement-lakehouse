@@ -62,6 +62,7 @@ def test_production_graph_excludes_legacy_writers():
         "bronze_backfill_job",
         "sync_silver_gold",
         "verify_release",
+        "verify_star_dashboard",
         "bid_opening_watcher_job",
     }
     assert {s.name for s in repo.schedule_defs} == {

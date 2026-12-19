@@ -73,3 +73,20 @@ def test_unconfigured_live_run_fails_before_connecting(monkeypatch):
     with pytest.raises(ValueError):
         layered.execute("silver")
     engine.assert_not_called()
+
+
+def test_manual_shadow_job_is_isolated(monkeypatch, tmp_path):
+    from procurement.gold.control.releases import GoldRelease
+    from procurement.orchestration import star
+
+    release = GoldRelease("test", {f"{star.BI}.{n}": i for i, n in enumerate(star.OUT, 1)})
+    monkeypatch.setattr(
+        star, "run", lambda: (dict.fromkeys(star.SOURCES, 42), release, tmp_path / "test.zip")
+    )
+    job = defs.resolve_job_def("verify_star_dashboard")
+    result = job.execute_in_process()
+    assert result.output_for_node("reconcile_star", "explorer") == "test"
+    assert {e.asset_key for e in result.get_asset_materialization_events()} == set(
+        star.OUT.values()
+    ) | {star.KEYS[n] for n in star.SOURCES} | {star.BUNDLE}
+    assert all(s.job_name != job.name for s in defs.get_repository_def().schedule_defs)

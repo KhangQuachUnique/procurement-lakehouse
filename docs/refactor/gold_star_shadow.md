@@ -70,4 +70,25 @@ Tổng 565,24 MiB. Thông báo có lịch sử từ 17/09/2022. Dùng cờ `dim_
 - **PASS** 4 kiểm thử đơn vị và Ruff. Các khóa chính duy nhất, đủ giá trị, các ngày sự kiện có dữ liệu và khóa địa lý đều nối được. 7 mã lĩnh vực và 23 mã hình thức trong hai view.
 - **PASS** So sánh hai chiều với 4 snapshot qua Trino. Khớp 28 chỉ tiêu gốc theo 46 tháng, số lô và tiền trúng ở 136 tỉnh-năm, 9 chỉ tiêu NSO trong 2023–2025, 10 dòng cohort của 173.373 nhà thầu. Xem chính xác danh sách đối soát trong `tests/validation/star_check.py`.
 - **Đã khắc phục** Trino vượt 768 MB khi kiểm tra khóa lô. Chia 8 nhóm bằng CRC32 rồi đếm khóa gốc riêng từng nhóm. Spark local[3] 3 GiB hết heap ở bước thông báo. Lần chạy thành công dùng local[2] 4 GiB và checkpoint đĩa theo bước. Các bảng khác chạy local[3].
-- **Chưa nghiệm thu chuyển đổi** Cần đo độ trễ truy vấn Superset, kiểm thử cập nhật tăng dần, khôi phục và đối soát phần KPI dẫn xuất còn lại. Riêng số kết quả công bố và ngày công bố trong mart năm có thể gồm cả kết quả chưa xác định trúng. Không thể suy ra đầy đủ từ fact chỉ chứa lô trúng. Giữ mart hiện hành cho các chỉ tiêu này.
+
+## Tích hợp Dagster và Superset
+
+Job thủ công `verify_star_dashboard` đọc `gold.json` của bản ứng viên và xác minh release cùng snapshot với con trỏ Gold trong PostgreSQL. Lịch `sync_silver_gold` và Dashboard 21 giữ nguyên. Chạy trong môi trường Dagster đã cấu hình Spark của dự án. Lần đầu cần 6 bảng vật lý của bản chuẩn nêu trên. Không tạo bảng cho từng biểu đồ.
+
+1. Xác minh manifest Silver và xác định các fact bị ảnh hưởng theo snapshot nguồn, mốc dữ liệu và mã release NSO. Nếu thay đổi quy tắc biến đổi, tăng phiên bản tương ứng trong `dependencies` hoặc `stage_key`.
+2. Tái sử dụng snapshot còn phù hợp. Tính toàn bộ fact bị ảnh hưởng để cập nhật cả sửa đổi và xóa muộn. Ghi lên branch Iceberg mới và chặn refresh rỗng. Không đổi nhánh main. Bốn view của V1 mô tả bản chuẩn trên main. Bản mới phải đọc theo pin trong manifest, tránh truy vấn main rồi ghép với branch.
+3. Tính lại các tổng hợp từ fact. Hai chỉ tiêu `results` và `publication_days` lấy từ toàn bộ quần thể kết quả, bao gồm kết quả chưa trúng. Tận dụng cache khớp snapshot hoặc dựng từ Silver nếu cache thiếu. Dùng lại hàm NSO để giữ metadata năm gốc và số tỉnh tiền thân sau khi xác minh từng quan sát với fact kinh tế.
+4. Kiểm tra đủ khóa, mọi cột nghiệp vụ và trạng thái null trên 4 bảng so với snapshot ứng viên. Bỏ qua ID kỹ thuật `release_id` của hai lần build. So khớp chính xác tiền decimal, cho phép sai số tương đối hoặc tuyệt đối 1e-12 với float.
+5. Công bố riêng trong `gold.shadow_star_bi` bằng cơ chế ghi các năm thay đổi và chuyển con trỏ sau khi kiểm tra. Gói Superset ở `data/r6/bundles/shadow-history-<release>.zip`. Ghi nguyên tử manifest `data/r6/shadow_star_bi.json` sau khi đóng gói. Lỗi giữa bước công bố và đóng gói có thể chạy lại job để phục hồi. Chưa import hoặc publish lên Superset đang chạy.
+
+### Bằng chứng kiểm thử 19/12/2026
+
+- **PASS** 32 bài kiểm thử BI, Dagster và contract, thêm 5 bài Spark về cache incremental và kết quả thầu. Ruff đạt.
+- **PASS** 4 dòng quốc gia theo năm, 136 tỉnh-năm, 46 tháng, 10 nhóm năm. Khớp 196 dòng. Job Dagster cuối chạy 58,83 giây. Chạy lặp cùng đầu vào giữ nguyên release `v4_4d6cd7994c74404baad05301412c46b7` và cả bốn snapshot.
+- **PASS** `.venv/bin/python -m tests.validation.star_dashboard` chạy SQL của 69 biểu đồ qua Trino với 12 dataset và 6 bộ lọc mặc định. Phép thử này không kiểm tra trình duyệt.
+- **PASS** `.venv/bin/python -m tests.validation.star_recovery` dùng namespace riêng `shadow_star_recovery`. Nạp tập con đến 2025 của bản hiện tại, thêm kỳ 2026, gây lỗi trước khi chuyển con trỏ, xác minh bản cũ, chạy lại và so với toàn bộ bản đầy đủ. Đã rollback rồi khôi phục bản mới. Đây là phép thử cập nhật partition, không phải tái dựng lịch sử tại thời điểm cuối 2025. Chạy lại cần namespace thử trống, giữ nguyên bằng chứng cũ.
+- **PASS** Ép thay đổi dấu nhận dạng đầu vào NSO trong bản sao tạm của manifest. Chỉ `fact_economic_indicator` tạo snapshot mới `7932063370339592265` trên branch thử. Khớp 324 dòng và cả 6 snapshot main giữ nguyên. Chưa có release VNEPS mới để đo tải khi nhiều fact thay đổi đồng thời.
+
+### Phạm vi phê duyệt tiếp theo
+
+Shadow đạt đối soát cho dữ liệu hiện có. Cần phê duyệt riêng trước khi import bản nháp lên Superset đang dùng, kiểm tra tương tác trong trình duyệt và thay đổi lịch production. Job kiểm chứng dùng snapshot Silver của bản Gold ứng viên trước khi đổi dashboard. Để thay luồng cũ cần giữ kiểm tra tương đương trong giai đoạn chạy song song và chỉ đổi đường dẫn dashboard sau nghiệm thu. Khi phát hiện sai lệch, tiếp tục phục vụ Dashboard 21 với manifest cũ. Không xóa nhánh hoặc snapshot trong quá trình này.

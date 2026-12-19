@@ -65,13 +65,17 @@ def native_filter(cfg, key, title, table, options, tabs):
     }
 
 
-def build_files(release):
+def build_files(release, *, namespace="mart"):
+    if namespace not in {"mart", "shadow_star_bi"}:
+        raise ValueError("Unsupported dashboard namespace")
+    preview = "" if namespace == "mart" else "[Shadow] "
+
     cfg = ui.SupersetBundleConfig(
-        database_name="Trino V4 · mart",
+        database_name=f"Trino V4 · {namespace}",
         trino_uri="trino://superset@procurement-green-trino:8080/gold",
         catalog="gold",
-        gold_namespace="mart",
-        dashboard_title=f"Thị trường đấu thầu Việt Nam  ·  2023 – {YTD:%m/%Y}",
+        gold_namespace=namespace,
+        dashboard_title=f"{preview}Thị trường đấu thầu Việt Nam  ·  2023 – {YTD:%m/%Y}",
         dashboard_slug="market-history-" + release.run_id,
         release=release,
     )

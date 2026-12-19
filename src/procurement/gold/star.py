@@ -21,7 +21,26 @@ TABLES = (
 )
 
 
-def build(spark, name, snapshots, g):
+def result_population(spark, snapshots, g):
+    load_silver_views(
+        spark,
+        catalog="silver",
+        silver_namespace="vneps",
+        tables=RESULT_INPUTS,
+        snapshot_ids=snapshots,
+        view_prefix="v4_",
+    )
+    return build_result_awards(
+        spark,
+        start=START,
+        as_of=YTD,
+        release_id=g["release"],
+        boundary_version="VN_34",
+        recover_locations=True,
+    )
+
+
+def build(spark, name, snapshots, g, *, archive=None):
     common = {
         "snapshots": snapshots,
         "as_of": YTD,
@@ -36,22 +55,7 @@ def build(spark, name, snapshots, g):
             F.col("is_revision_resolved") & F.col("plan_publication_date").between(START, YTD)
         )
     if name == "fact_award":
-        load_silver_views(
-            spark,
-            catalog="silver",
-            silver_namespace="vneps",
-            tables=RESULT_INPUTS,
-            snapshot_ids=snapshots,
-            view_prefix="v4_",
-        )
-        awards = build_result_awards(
-            spark,
-            start=START,
-            as_of=YTD,
-            release_id=g["release"],
-            boundary_version="VN_34",
-            recover_locations=True,
-        )
+        awards = result_population(spark, snapshots, g)
         return awards.where("award_state='AWARDED'").select(
             "release_id",
             "as_of",
@@ -76,7 +80,7 @@ def build(spark, name, snapshots, g):
             "geography_key string, province_code string, geography_name string, region_name string, geography_level string",
         ).withColumn("boundary_version", F.lit("VN_34"))
     if name == "fact_economic_indicator":
-        return economic(spark, g)
+        return economic(spark, g, archive=archive)
     if name not in ("fact_bidder_activity", "fact_tender_notice"):
         raise ValueError(name)
     return selection(spark, name, common)
@@ -151,14 +155,15 @@ def geographies():
     ]
 
 
-def economic(spark, g):
+def economic(spark, g, *, facts=None, archive=None):
     from procurement.gold.core.economy import (
         economic_indicators,
         national_macro,
         provincial_estimates,
     )
 
-    facts = economic_indicators(spark, Path("data/r6/nso"), g["nso"])
+    if facts is None:
+        facts = economic_indicators(spark, archive or Path("data/r6/nso"), g["nso"])
     national = national_macro(facts).where(
         (F.col("geography_key") == "VN")
         & F.col("observation_year").between(START.year, NSO_LAST_YEAR)

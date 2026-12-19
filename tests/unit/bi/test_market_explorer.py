@@ -79,3 +79,18 @@ def test_explorer_is_isolated_and_pinned():
             assert card["params"]["subheader"]
             if card["params"]["metric"] in ("budget", "amount", "base", "matched", "saved"):
                 assert "nghìn tỷ đồng" in card["params"]["subheader"]
+
+
+def test_shadow_explorer_never_references_serving_snapshots():
+    namespace = "shadow_star_bi"
+    release = GoldRelease(
+        "v4_preview",
+        {f"{namespace}.{t}": n for n, t in enumerate((MONTHLY, NATIONAL, PROVINCES, COHORT), 1)},
+    )
+    files = build_files(release, namespace=namespace)
+    data = [yaml.safe_load(v) for k, v in files.items() if k.startswith("datasets/")]
+    assert len(data) == 12
+    for d in data:
+        assert '"mart"' not in d["sql"]
+        assert f'"gold"."{namespace}"' in d["sql"]
+        assert "FOR VERSION AS OF" in d["sql"]
