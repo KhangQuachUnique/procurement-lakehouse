@@ -84,7 +84,7 @@ Tổng 565,24 MiB. Thông báo có lịch sử từ 17/09/2022. Dùng cờ `dim_
 
 ## Tích hợp Dagster và Superset
 
-Job thủ công `verify_star_dashboard` đọc `gold.json` của bản ứng viên và xác minh release cùng snapshot với con trỏ Gold trong PostgreSQL. Lịch `sync_silver_gold` và Dashboard 21 giữ nguyên. Chạy trong môi trường Dagster đã cấu hình Spark của dự án. Lần đầu cần 6 bảng vật lý của bản chuẩn nêu trên. Không tạo bảng cho từng biểu đồ.
+Job thủ công `verify_star_dashboard` trong code location riêng `procurement.orchestration.star` đọc `gold.json` của bản ứng viên và xác minh release cùng snapshot với con trỏ Gold trong PostgreSQL. Lịch `sync_silver_gold` và Dashboard 21 giữ nguyên. Chạy trong môi trường Dagster đã cấu hình Spark của dự án. Lần đầu cần 6 bảng vật lý của bản chuẩn nêu trên. Không tạo bảng cho từng biểu đồ.
 
 1. Xác minh manifest Silver và xác định các fact bị ảnh hưởng theo snapshot nguồn, mốc dữ liệu và mã release NSO. Nếu thay đổi quy tắc biến đổi, tăng phiên bản tương ứng trong `dependencies` hoặc `stage_key`.
 2. Tái sử dụng snapshot còn phù hợp. Tính toàn bộ fact bị ảnh hưởng để cập nhật cả sửa đổi và xóa muộn. Ghi lên branch Iceberg mới và chặn refresh rỗng. Không đổi nhánh main. Bốn view của V1 mô tả bản chuẩn trên main. Bản mới phải đọc theo pin trong manifest, tránh truy vấn main rồi ghép với branch.

@@ -45,17 +45,12 @@ def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
     outputs = {event.asset_key for event in result.get_asset_materialization_events()}
     if failure:
         assert not outputs.intersection(layered.GOLD.values())
-        assert (
-            not outputs
-            if failure == "silver"
-            else outputs == set(layered.SILVER.values()) | {layered.RELEASE}
-        )
+        assert not outputs if failure == "silver" else outputs == set(layered.SILVER.values())
     else:
         assert result.output_for_node("build_gold_marts", "dashboard_bundle") == "gold-pin"
         assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values()) | set(
             layered.STAR_KEYS.values()
         ) | {
-            layered.RELEASE,
             layered.AssetKey(["bi", "superset_bundle"]),
         }
 
@@ -85,10 +80,36 @@ def test_manual_shadow_job_is_isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(
         star, "run", lambda: (dict.fromkeys(star.SOURCES, 42), release, tmp_path / "test.zip")
     )
-    job = defs.resolve_job_def("verify_star_dashboard")
+    assert not defs.get_repository_def().has_job("verify_star_dashboard")
+    job = star.defs.resolve_job_def("verify_star_dashboard")
     result = job.execute_in_process()
     assert result.output_for_node("reconcile_star", "explorer") == "test"
     assert {e.asset_key for e in result.get_asset_materialization_events()} == set(
         star.OUT.values()
     ) | {star.KEYS[n] for n in star.SOURCES} | {star.BUNDLE}
     assert all(s.job_name != job.name for s in defs.get_repository_def().schedule_defs)
+
+
+def test_production_lineage_only_lists_business_inputs():
+    graph = defs.resolve_asset_graph()
+    paths = {tuple(key.path) for key in graph.get_all_asset_keys()}
+    assert ("silver", "release") not in paths
+    assert not any(p[0].startswith("shadow") for p in paths)
+    for name, inputs in (
+        ("fact_procurement_plan", layered.PLAN_INPUTS),
+        ("fact_tender_notice", layered.INPUTS),
+        ("fact_bidder_activity", layered.INPUTS),
+        ("fact_award", layered.RESULT_INPUTS),
+    ):
+        assert graph.get(layered.STAR_KEYS[name]).parent_keys == {layered.SILVER[i] for i in inputs}
+    assert graph.get(layered.STAR_KEYS["fact_economic_indicator"]).parent_keys == {layered.NSO}
+
+
+def test_gold_cannot_reuse_another_runs_silver_release(monkeypatch):
+    execute = Mock()
+    monkeypatch.setattr(layered, "execute", execute)
+    job = defs.resolve_job_def("sync_silver_gold")
+    result = job.execute_in_process(op_selection=["build_gold_marts"], raise_on_error=False)
+    assert not result.success
+    assert "pin Silver before Gold" in str(result.failure_data_for_node("build_gold_marts").error)
+    execute.assert_not_called()

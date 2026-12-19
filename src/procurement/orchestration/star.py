@@ -9,6 +9,7 @@ from dagster import (
     AssetSelection,
     AssetSpec,
     DataVersion,
+    Definitions,
     Nothing,
     Output,
     define_asset_job,
@@ -113,3 +114,7 @@ star_job = define_asset_job(
     selection=AssetSelection.assets(reconcile_star),
     executor_def=in_process_executor,
 )
+
+
+# Load this location explicitly for shadow validation only.
+defs = Definitions(assets=[*external, reconcile_star], jobs=[star_job])

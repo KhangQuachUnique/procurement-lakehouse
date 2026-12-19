@@ -2,13 +2,13 @@
 
 import json
 import os
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
 from dagster import (
     AllPartitionMapping,
     AssetDep,
-    AssetIn,
     AssetKey,
     AssetOut,
     AssetSelection,
@@ -21,6 +21,7 @@ from dagster import (
     job,
     multi_asset,
     op,
+    resource,
 )
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -176,7 +177,26 @@ for spec in SPECS.values():
         SOURCES.setdefault(table, set()).add(AssetKey("bronze_" + spec.bronze_resource))
 
 SILVER = {name: AssetKey(["silver", name]) for name in SOURCES}
-RELEASE = AssetKey(["silver", "release"])
+
+
+@dataclass
+class SilverPin:
+    release: str | None = None
+
+
+@resource
+def silver_pin():
+    """Shared only by the two steps of one in-process sync_silver_gold run."""
+    return SilverPin()
+
+
+def silver_group(name):
+    if name in {"silver_dq_issues", "silver_quarantine"}:
+        return "silver_quality"
+    prefix = name.split("_", 1)[0]
+    return "silver_" + {"package": "plan", "award": "result"}.get(prefix, prefix)
+
+
 NSO = AssetKey(["silver", "nso_observation"])
 MARTS = ("v4_country_year", "v4_country_month", "v4_province_year", "v4_bidder_cohort")
 GOLD = {name: AssetKey(["gold", name]) for name in MARTS}
@@ -184,32 +204,32 @@ GOLD = {name: AssetKey(["gold", name]) for name in MARTS}
 
 @multi_asset(
     outs={
-        **{name: AssetOut(key=key, dagster_type=Nothing) for name, key in SILVER.items()},
-        "silver_release": AssetOut(key=RELEASE, dagster_type=str),
+        name: AssetOut(key=key, dagster_type=Nothing, group_name=silver_group(name))
+        for name, key in SILVER.items()
     },
-    group_name="silver",
+    required_resource_keys={"silver_pin"},
     deps=[
         AssetDep(key, partition_mapping=AllPartitionMapping())
         for key in sorted(set.union(*SOURCES.values()), key=str)
     ],
-    internal_asset_deps={**SOURCES, "silver_release": set(SILVER.values())},
+    internal_asset_deps=SOURCES,
 )
-def sync_silver_tables():
+def sync_silver_tables(context):
     """Đồng bộ các commit Bronze đã xác minh, giữ Silver khi refresh rỗng."""
     sid, pins = execute("silver")
+    context.resources.silver_pin.release = sid
     for name in SILVER:
         snapshot = str(pins[name])
         yield Output(
             None,
             output_name=name,
-            metadata={"snapshot_id": snapshot},
+            metadata={"snapshot_id": snapshot, "silver_release": sid},
             data_version=DataVersion(snapshot),
         )
-    yield Output(sid, output_name="silver_release", data_version=DataVersion(sid))
 
 
 def _inputs(names):
-    return {SILVER[name] for name in names} | {RELEASE}
+    return {SILVER[name] for name in names}
 
 
 STAR_SOURCES = {
@@ -252,16 +272,24 @@ def mart_deps(keys):
 
 STAR_KEYS = {k: AssetKey(["gold", k]) for k in STAR_SOURCES}
 STAR_VIEWS = [
-    AssetSpec(["gold", k], deps=[STAR_KEYS[n] for n in deps], group_name="gold")
+    AssetSpec(["gold", k], deps=[STAR_KEYS[n] for n in deps], group_name="gold_views")
     for k, deps in LOOKUPS.items()
 ]
 
 
 @multi_asset(
-    ins={"silver_release": AssetIn(key=RELEASE)},
+    required_resource_keys={"silver_pin"},
     outs={
         **{
-            name: AssetOut(key=key, dagster_type=Nothing, group_name="gold")
+            name: AssetOut(
+                key=key,
+                dagster_type=Nothing,
+                group_name="gold_mart"
+                if name in GOLD
+                else "gold_dimensions"
+                if name.startswith("dim_")
+                else "gold_facts",
+            )
             for name, key in (STAR_KEYS | GOLD).items()
         },
         "dashboard_bundle": AssetOut(
@@ -275,8 +303,11 @@ STAR_VIEWS = [
         "dashboard_bundle": set(GOLD.values()),
     },
 )
-def build_gold_marts(silver_release: str):
+def build_gold_marts(context):
     """Tính mart theo snapshot đã chốt. Tạo gói Superset, chưa đổi dashboard đang phục vụ."""
+    silver_release = context.resources.silver_pin.release
+    if not silver_release:
+        raise ValueError("Run sync_silver_gold to pin Silver before Gold")
     gid, pins = execute("gold", silver_release)
     for name in (*STAR_KEYS, *GOLD):
         snapshot = str(pins["mart." + name])
