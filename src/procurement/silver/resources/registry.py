@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any
 
 from procurement.silver.quality import (
@@ -29,6 +30,7 @@ from procurement.silver.resources.contractor_result import (
     CONTRACTOR_RESULT_TRANSFORM_VERSION,
     transform_contractor_result,
 )
+from procurement.silver.resources.contractor_result.schema import RESULT_REVISION_V2_DDL
 from procurement.silver.resources.khlcnt import (
     KHLCNT_ICEBERG_DDLS,
     KHLCNT_QUALITY_RULES,
@@ -47,6 +49,8 @@ from procurement.silver.resources.project import (
     PROJECT_TRANSFORM_VERSION,
     transform_project,
 )
+from procurement.spark.iceberg_writer import silver_table_specs
+from procurement.spark.table_contract import TableSpec
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,10 @@ class SparkResourceSpec:
     iceberg_ddls: dict[str, str]
     quality_rules: tuple[QualityRule, ...]
     transform_fn: Callable[..., Any]
+
+    @property
+    def table_specs(self) -> tuple[TableSpec, ...]:
+        return silver_table_specs(self.iceberg_ddls)
 
 
 SPARK_RESOURCES: dict[str, SparkResourceSpec] = {
@@ -155,3 +163,12 @@ def get_spark_resource(name: str) -> SparkResourceSpec:
             f"Available: {sorted(SPARK_RESOURCES)} (aliases: {sorted(RESOURCE_ALIASES)})"
         )
     return SPARK_RESOURCES[canonical]
+
+
+# Explicit opt-in for shadow replay only. Keep the production registry on v1.
+CONTRACTOR_RESULT_V2_SHADOW = replace(
+    SPARK_RESOURCES["contractor_result"],
+    transform_version="spark_contractor_result_v2",
+    iceberg_ddls={**SPARK_RESOURCES["contractor_result"].iceberg_ddls, "result_revision": RESULT_REVISION_V2_DDL},
+    transform_fn=partial(transform_contractor_result, include_selection_fields=True),
+)

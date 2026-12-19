@@ -30,6 +30,7 @@ from procurement.silver.common import (
     parse_vn_timestamp,
     sha256_key,
 )
+from procurement.silver.common.dedup import with_retained_counts
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -678,5 +679,5 @@ def transform_bid_opening(bronze_by_table: dict[str, DataFrame]) -> BidOpeningTr
             SHARED_DQ_TABLE: dq_issues_df,
             SHARED_QUARANTINE_TABLE: quarantine_df,
         },
-        per_day_metrics=per_day_metrics,
+        per_day_metrics=with_retained_counts(per_day_metrics, (valid_deduped,), quarantine_df),
     )

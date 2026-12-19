@@ -8,12 +8,14 @@ import sys
 from pyspark.sql import SparkSession
 
 from procurement.spark.config import SparkSilverSettings
+from procurement.storage.layers import LayerBuckets
 
 
 def build_spark_session(
     settings: SparkSilverSettings,
     *,
     local_unit_test: bool = False,
+    layers: LayerBuckets | None = None,
 ) -> SparkSession:
     """Create a SparkSession for either full S3A+Iceberg execution or lightweight local unit tests."""
     if settings.java_home:
@@ -39,7 +41,9 @@ def build_spark_session(
     if not local_unit_test:
         if is_cluster_mode:
             if settings.spark_driver_bind_address:
-                builder = builder.config("spark.driver.bindAddress", settings.spark_driver_bind_address)
+                builder = builder.config(
+                    "spark.driver.bindAddress", settings.spark_driver_bind_address
+                )
             elif settings.spark_driver_host:
                 os.environ.setdefault("SPARK_LOCAL_IP", settings.spark_driver_host)
             if settings.spark_driver_host:
@@ -47,7 +51,9 @@ def build_spark_session(
             if settings.spark_driver_port:
                 builder = builder.config("spark.driver.port", str(settings.spark_driver_port))
             if settings.spark_blockmanager_port:
-                builder = builder.config("spark.blockManager.port", str(settings.spark_blockmanager_port))
+                builder = builder.config(
+                    "spark.blockManager.port", str(settings.spark_blockmanager_port)
+                )
         else:
             builder = builder.config("spark.driver.bindAddress", "127.0.0.1").config(
                 "spark.driver.host", "127.0.0.1"
@@ -68,7 +74,24 @@ def build_spark_session(
         )
         builder = builder.config("spark.jars.packages", packages)
 
-    cat = settings.iceberg_catalog_name
+    catalogs = (
+        {"silver": f"s3://{layers.silver}", "gold": f"s3://{layers.gold}"}
+        if layers
+        else {settings.iceberg_catalog_name: settings.iceberg_warehouse}
+    )
+    for cat, warehouse in catalogs.items():
+        builder = (
+            builder.config(f"spark.sql.catalog.{cat}", "org.apache.iceberg.spark.SparkCatalog")
+            .config(f"spark.sql.catalog.{cat}.type", "rest")
+            .config(f"spark.sql.catalog.{cat}.uri", settings.iceberg_catalog_uri)
+            .config(f"spark.sql.catalog.{cat}.warehouse", warehouse)
+            .config(f"spark.sql.catalog.{cat}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
+            .config(f"spark.sql.catalog.{cat}.s3.endpoint", settings.s3_endpoint)
+            .config(f"spark.sql.catalog.{cat}.s3.path-style-access", "true")
+            .config(f"spark.sql.catalog.{cat}.s3.access-key-id", settings.s3_access_key)
+            .config(f"spark.sql.catalog.{cat}.s3.secret-access-key", settings.s3_secret_key)
+            .config(f"spark.sql.catalog.{cat}.client.region", settings.s3_region)
+        )
     s3_ssl = "true" if settings.s3_endpoint.lower().startswith("https://") else "false"
     builder = (
         builder.config("spark.executor.memory", settings.spark_executor_memory)
@@ -78,16 +101,6 @@ def build_spark_session(
             "spark.sql.extensions",
             "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions",
         )
-        .config(f"spark.sql.catalog.{cat}", "org.apache.iceberg.spark.SparkCatalog")
-        .config(f"spark.sql.catalog.{cat}.type", "rest")
-        .config(f"spark.sql.catalog.{cat}.uri", settings.iceberg_catalog_uri)
-        .config(f"spark.sql.catalog.{cat}.warehouse", settings.iceberg_warehouse)
-        .config(f"spark.sql.catalog.{cat}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
-        .config(f"spark.sql.catalog.{cat}.s3.endpoint", settings.s3_endpoint)
-        .config(f"spark.sql.catalog.{cat}.s3.path-style-access", "true")
-        .config(f"spark.sql.catalog.{cat}.s3.access-key-id", settings.s3_access_key)
-        .config(f"spark.sql.catalog.{cat}.s3.secret-access-key", settings.s3_secret_key)
-        .config(f"spark.sql.catalog.{cat}.client.region", settings.s3_region)
         # Enable Write-Audit-Publish (WAP) branching natively
         .config("spark.wap.enabled", "true")
         # Hadoop S3A for reading raw Bronze Parquet directly from SeaweedFS

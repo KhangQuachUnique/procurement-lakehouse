@@ -11,6 +11,7 @@ from dagster import (
     AssetExecutionContext,
     AssetKey,
     AssetMaterialization,
+    AssetObservation,
     AssetsDefinition,
     AssetSpec,
     Config,
@@ -224,6 +225,7 @@ GOLD_CORE_ASSET_SPECS: list[AssetSpec] = [
         deps=list(deps),
         description=f"Tier 1 Gold Core Iceberg table lake.gold_spark_core.{table_name}",
         kinds={"spark", "iceberg"},
+        skippable=True,
     )
     for table_name, deps in GOLD_CORE_TABLE_DEPS
 ]
@@ -235,6 +237,7 @@ GOLD_MART_ASSET_SPECS: list[AssetSpec] = [
         deps=list(deps),
         description=f"Tier 2 Public Gold Mart Iceberg table lake.gold_spark.{table_name}",
         kinds={"spark", "iceberg"},
+        skippable=True,
     )
     for table_name, deps in GOLD_MART_TABLE_DEPS
 ]
@@ -346,6 +349,17 @@ def _parse_opt_date(value: str | None) -> date | None:
     return date.fromisoformat(cleaned) if cleaned else None
 
 
+def _require_silver_success(summary: dict[str, Any]) -> None:
+    failed = set(summary.get("resources_failed") or [])
+    for item in summary.get("results") or []:
+        if item.get("status") not in SUCCESS_STATUSES:
+            failed.add(item.get("resource", "unknown"))
+    if failed or summary.get("status") not in SUCCESS_STATUSES:
+        raise RuntimeError(
+            f"Spark Silver failed with status={summary.get('status')!r}, resources={sorted(failed)}"
+        )
+
+
 def _extract_silver_resource_metrics(
     summary: dict[str, Any], resource_name: str, *, spark_master: str
 ) -> dict[str, Any]:
@@ -379,6 +393,7 @@ def _extract_silver_resource_metrics(
         "quarantined_rows": sum(int(b.get("quarantined_rows", 0) or 0) for b in batches),
         "warn_rows": sum(int(b.get("warn_rows", 0) or 0) for b in batches),
         "batches_count": len(batches),
+        "empty_days_preserved": len(res_entry.get("empty_bronze_dates") or []),
         "wall_s": float(res_entry.get("wall_s", 0.0)),
         "spark_master": spark_master,
     }
@@ -444,6 +459,14 @@ def _gold_table_metadata(
     return meta
 
 
+def _gold_outputs(summary: dict[str, Any], mode: str, spark_master: str):
+    for prefix, tables in (("gold_core_", GOLD_CORE_TABLE_DEPS), ("gold_", GOLD_MART_TABLE_DEPS)):
+        for name, _ in tables:
+            yield AssetKey(prefix + name), _gold_table_metadata(
+                summary, name, mode=mode, spark_master=spark_master
+            )
+
+
 # ============================================================================
 # SILVER MULTI-ASSETS (6 per-resource + 1 DQ summary = 21 Silver tables)
 # ============================================================================
@@ -461,6 +484,7 @@ def _build_silver_resource_multi_asset(
             deps=[bronze_dep],
             description=f"Spark Silver Iceberg table lake.silver_spark.{tbl.removeprefix('silver_')}",
             kinds={"spark", "iceberg"},
+            skippable=True,
         )
         for tbl in silver_tables
     ]
@@ -506,11 +530,13 @@ def _build_silver_resource_multi_asset(
             metrics["quarantined_rows"],
             metrics["wall_s"],
         )
-        if summary.get("status") == "FAILED" or metrics["status"] == "FAILED":
-            raise RuntimeError(f"Spark Silver failed for resource: {resource_name}")
+        _require_silver_success(summary)
 
         for tbl in silver_tables:
-            yield MaterializeResult(asset_key=tbl, metadata=metrics)
+            if metrics["status"] == "NO_OP":
+                context.log_event(AssetObservation(asset_key=AssetKey(tbl), metadata=metrics))
+            else:
+                yield MaterializeResult(asset_key=tbl, metadata=metrics)
 
     return _silver_resource_asset
 
@@ -619,21 +645,12 @@ def spark_gold_two_tier(
         summary.get("wall_s", 0.0),
     )
 
-    for table_name, _ in GOLD_CORE_TABLE_DEPS:
-        yield MaterializeResult(
-            asset_key=f"gold_core_{table_name}",
-            metadata=_gold_table_metadata(
-                summary, table_name, mode=config.mode, spark_master=cfg.spark_master
-            ),
-        )
-
-    for table_name, _ in GOLD_MART_TABLE_DEPS:
-        yield MaterializeResult(
-            asset_key=f"gold_{table_name}",
-            metadata=_gold_table_metadata(
-                summary, table_name, mode=config.mode, spark_master=cfg.spark_master
-            ),
-        )
+    if passed:
+        for key, meta in _gold_outputs(summary, config.mode, cfg.spark_master):
+            if status == "NO_OP":
+                context.log_event(AssetObservation(asset_key=key, metadata=meta))
+            else:
+                yield MaterializeResult(asset_key=key, metadata=meta)
 
     yield AssetCheckResult(
         check_name="reconciliation_gate",
@@ -697,8 +714,7 @@ def spark_silver_op(context: OpExecutionContext, config: SparkSilverConfig) -> O
         summary["status"],
         summary["wall_s"],
     )
-    if summary["status"] == "FAILED":
-        raise RuntimeError(f"Spark Silver failed for resources: {summary['resources_failed']}")
+    _require_silver_success(summary)
     return Output(
         summary,
         metadata={
@@ -750,6 +766,9 @@ def spark_gold_op(context: OpExecutionContext, config: SparkGoldConfig) -> Outpu
             core_namespace=config.core_namespace,
             settings=cfg,
         )
+
+    if summary.get("status") not in SUCCESS_STATUSES:
+        raise RuntimeError(f"Spark Gold failed with status={summary.get('status')!r}")
 
     context.log.info(
         "Spark Gold %s <- %s (%s): status=%s wall_s=%s",
@@ -945,9 +964,7 @@ def e2e_silver_sync_op(
         summary["status"],
         summary["wall_s"],
     )
-    if summary["status"] == "FAILED":
-        raise RuntimeError(f"E2E Silver failed for resources: {summary['resources_failed']}")
-
+    _require_silver_success(summary)
     total_warn = 0
     total_quarantined = 0
     for res_name, _bronze_dep, silver_tables in SILVER_RESOURCE_SPECS:
@@ -956,13 +973,9 @@ def e2e_silver_sync_op(
         )
         total_warn += metrics["warn_rows"]
         total_quarantined += metrics["quarantined_rows"]
+        event = AssetObservation if metrics["status"] == "NO_OP" else AssetMaterialization
         for tbl in silver_tables:
-            context.log_event(
-                AssetMaterialization(
-                    asset_key=AssetKey(tbl),
-                    metadata=metrics,
-                )
-            )
+            context.log_event(event(asset_key=AssetKey(tbl), metadata=metrics))
 
     dq_meta = {
         "namespace": summary["namespace"],
@@ -972,13 +985,9 @@ def e2e_silver_sync_op(
         "wall_s": float(summary.get("wall_s", 0.0)),
         "spark_master": cfg.spark_master,
     }
+    event = AssetObservation if summary["status"] == "NO_OP" else AssetMaterialization
     for dq_tbl in SILVER_DQ_TABLES:
-        context.log_event(
-            AssetMaterialization(
-                asset_key=AssetKey(dq_tbl),
-                metadata=dq_meta,
-            )
-        )
+        context.log_event(event(asset_key=AssetKey(dq_tbl), metadata=dq_meta))
 
     return {**e2e_ctx, "silver_status": summary["status"], "silver_wall_s": summary["wall_s"]}
 
@@ -1037,25 +1046,12 @@ def e2e_gold_sync_op(
         summary.get("wall_s", 0.0),
     )
 
-    for table_name, _ in GOLD_CORE_TABLE_DEPS:
-        context.log_event(
-            AssetMaterialization(
-                asset_key=AssetKey(f"gold_core_{table_name}"),
-                metadata=_gold_table_metadata(
-                    summary, table_name, mode=gold_mode, spark_master=cfg.spark_master
-                ),
-            )
-        )
+    if not passed:
+        raise RuntimeError(f"E2E Gold failed with status={status!r}")
 
-    for table_name, _ in GOLD_MART_TABLE_DEPS:
-        context.log_event(
-            AssetMaterialization(
-                asset_key=AssetKey(f"gold_{table_name}"),
-                metadata=_gold_table_metadata(
-                    summary, table_name, mode=gold_mode, spark_master=cfg.spark_master
-                ),
-            )
-        )
+    event = AssetObservation if status == "NO_OP" else AssetMaterialization
+    for key, meta in _gold_outputs(summary, gold_mode, cfg.spark_master):
+        context.log_event(event(asset_key=key, metadata=meta))
 
     context.log_event(
         AssetCheckEvaluation(  # type: ignore[arg-type]
@@ -1072,8 +1068,6 @@ def e2e_gold_sync_op(
         )
     )
 
-    if not passed:
-        raise RuntimeError(f"E2E Gold failed with status={status!r}")
     return summary
 
 

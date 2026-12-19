@@ -240,3 +240,55 @@ def register_geography_views(spark: SparkSession, *, geography_version: str = "v
         AS t(geography_key, geography_version, province_code, province_name, region_name, is_multi_geography, is_unknown)
         """
     ).createOrReplaceTempView("_gtmp_canonical_geography")
+
+
+def register_reporting_geography(spark: SparkSession, boundary_version: str) -> None:
+    """Register V4-only reporting keys. Keep the legacy production lookup unchanged."""
+    from procurement.common.boundaries import TARGET_BY_GSO, VN34
+
+    if boundary_version not in ("VN_63", "VN_34"):
+        raise ValueError("Unsupported reporting boundary")
+    modern = boundary_version == "VN_34"
+    targets = {
+        p.short_code: "GEO_VN34_" + TARGET_BY_GSO[p.gso_code] if modern else "GEO_" + p.short_code
+        for p in VIETNAM_63_PROVINCES
+    }
+    rows = [
+        (raw, targets.get(code) if code else None, multi)
+        for raw, code, _, _, _, multi, _ in get_province_code_mapping_rows()
+    ]
+    labels: list[tuple[str, str | None, str]] = (
+        [("GEO_VN34_" + code, code, name) for code, (name, _) in VN34.items()]
+        if modern
+        else [(targets[p.short_code], p.gso_code, p.name) for p in VIETNAM_63_PROVINCES]
+    )
+    labels.extend(
+        [
+            ("GEO_MULTI_UNALLOCATED", None, "Đa địa bàn chưa phân bổ"),
+            ("GEO_UNKNOWN", None, "Chưa xác định"),
+        ]
+    )
+    for name, columns, entries in (
+        ("_v4_province_map", "raw_code,geo_key,is_multi", rows),
+        ("_v4_reporting_geography", "geography_key,province_code,province_name", labels),
+    ):
+        values = ",".join("(" + ",".join(_sql_lit(v) for v in entry) + ")" for entry in entries)
+        spark.sql(
+            f"SELECT *, '{boundary_version}' AS boundary_version FROM VALUES {values} AS t({columns})"
+        ).createOrReplaceTempView(name)
+
+
+def reporting_location_sql(source: str) -> str:
+    """One row per revision for V4. Any unrecognized location prevents single attribution."""
+    from procurement.common.sql import identifier
+
+    return f"""
+            SELECT loc.revision_id,
+                CASE WHEN MAX(CAST(pm.is_multi AS INT))=1 OR COUNT(DISTINCT pm.geo_key)>1
+                     THEN 'GEO_MULTI_UNALLOCATED'
+                     WHEN COUNT(pm.geo_key)=COUNT(*) THEN MIN(pm.geo_key)
+                     ELSE 'GEO_UNKNOWN' END AS geo
+            FROM {identifier(source)} loc
+            LEFT JOIN _v4_province_map pm ON UPPER(TRIM(loc.province_code))=pm.raw_code
+            GROUP BY loc.revision_id
+    """

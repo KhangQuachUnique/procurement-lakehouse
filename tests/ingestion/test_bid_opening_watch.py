@@ -526,3 +526,35 @@ def test_seed_and_check_use_postgres_metadata_service(monkeypatch, store):
 
     checked = watch.check(None, store, Client(), now=NOW, run_day=run_day)
     assert checked["captured"] == 1 and checked["pending"] == 0
+
+
+@pytest.mark.parametrize("api_error", [False, True])
+def test_watch_invalid_financial_metadata_retries_day_but_api_errors_stop(
+    monkeypatch, store, api_error
+):
+    add_pending(store)
+    monkeypatch.setattr(watch, "read_coverage", lambda *_, **__: [
+        SimpleNamespace(source_date=DAY, active_run_ids=(), effective="old")
+    ])
+    monkeypatch.setattr(watch, "opening_states", lambda *_: {
+        (CTX["id"], "IB1", "00"): "awaiting_financial"
+    })
+
+    class Client:
+        def post(self, path, body):
+            if path.endswith("smart/search"):
+                return {"page": {"totalElements": 1, "content": [CTX]}}
+            return {"bidoBidroundMngViewDTO": None, "error": api_error}
+
+    def check():
+        return watch.check(None, store, Client(), now=NOW, run_day=lambda *_a, **_k: pytest.fail())
+
+    if api_error:
+        from procurement.ingestion.sources.muasamcong.bid_opening.resource import (
+            DetailValidationError,
+        )
+        with pytest.raises(DetailValidationError):
+            check()
+    else:
+        assert check()["days"][0]["status"] == "error"
+    assert store.status(NOW)["pending"] == store.status(NOW)["errors"] == 1

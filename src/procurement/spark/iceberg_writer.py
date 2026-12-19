@@ -6,6 +6,27 @@ from datetime import date
 
 from pyspark.sql import DataFrame, SparkSession
 
+from procurement.common.sql import identifier
+from procurement.spark.table_contract import TableSpec
+
+
+def silver_table_specs(table_ddls: dict[str, str]) -> tuple[TableSpec, ...]:
+    """Apply the existing Silver WAP storage profile to each declared table."""
+    return tuple(
+        TableSpec(
+            name=name,
+            columns_ddl=ddl,
+            partitions=(("month", "source_date"),),
+            properties=(
+                ("write.wap.enabled", "true"),
+                ("write.delete.mode", "merge-on-read"),
+                ("write.update.mode", "merge-on-read"),
+                ("write.merge.mode", "merge-on-read"),
+            ),
+        )
+        for name, ddl in table_ddls.items()
+    )
+
 
 def ensure_namespace_and_tables(
     spark: SparkSession,
@@ -15,25 +36,10 @@ def ensure_namespace_and_tables(
     table_ddls: dict[str, str],
 ) -> None:
     """Create Iceberg namespace and tables with WAP enabled if they do not exist."""
-    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{namespace}")
-    for table_name, columns_ddl in table_ddls.items():
-        full_name = f"{catalog}.{namespace}.{table_name}"
-        spark.sql(
-            f"""
-            CREATE TABLE IF NOT EXISTS {full_name} (
-                {columns_ddl}
-            )
-            USING iceberg
-            PARTITIONED BY (months(source_date))
-            TBLPROPERTIES (
-                'format-version' = '2',
-                'write.wap.enabled' = 'true',
-                'write.delete.mode' = 'merge-on-read',
-                'write.update.mode' = 'merge-on-read',
-                'write.merge.mode' = 'merge-on-read'
-            )
-            """
-        )
+    qualified_namespace = f"{identifier(catalog)}.{identifier(namespace)}"
+    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {qualified_namespace}")
+    for spec in silver_table_specs(table_ddls):
+        spark.sql(spec.create_sql(qualified_namespace))
 
 
 def stage_to_wap_branch(

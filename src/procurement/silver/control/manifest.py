@@ -34,10 +34,15 @@ class BronzeDayManifest:
     attempt_id: str
     expected_records: int
     files: tuple[BronzeFileSpec, ...]
+    expected_files: int | None = None
 
     @property
     def is_empty(self) -> bool:
-        return self.expected_records == 0 or not self.files
+        return (
+            self.expected_records == 0
+            and self.expected_files in (None, len(self.files))
+            and all(file.row_count == 0 for file in self.files)
+        )
 
 
 def resolve_bronze_manifests(
@@ -60,7 +65,8 @@ def resolve_bronze_manifests(
             cf.bucket,
             cf.object_key,
             COALESCE(cf.row_count, 0) AS row_count,
-            cf.sha256
+            cf.sha256,
+            c.file_count
         FROM bronze_meta.partitions p
         JOIN bronze_meta.commits c ON c.id = p.current_commit_id
         LEFT JOIN bronze_meta.commit_files cf ON cf.commit_id = p.current_commit_id
@@ -70,7 +76,7 @@ def resolve_bronze_manifests(
         ORDER BY p.source_date, cf.table_name, cf.object_key
         """
     )
-    grouped: dict[date, tuple[str, str, int, list[BronzeFileSpec]]] = {}
+    grouped: dict[date, tuple[str, str, int, int, list[BronzeFileSpec]]] = {}
     with engine.connect() as conn:
         rows = conn.execute(
             query,
@@ -89,10 +95,10 @@ def resolve_bronze_manifests(
         sha256: str | None = row[8]
 
         if src_date not in grouped:
-            grouped[src_date] = (commit_id, attempt_id, expected_records, [])
+            grouped[src_date] = (commit_id, attempt_id, expected_records, int(row[9]), [])
 
         if tbl_name and bucket and obj_key and (table_names is None or tbl_name in table_names):
-            grouped[src_date][3].append(
+            grouped[src_date][4].append(
                 BronzeFileSpec(
                     table_name=tbl_name,
                     bucket=bucket,
@@ -110,8 +116,9 @@ def resolve_bronze_manifests(
             attempt_id=aid,
             expected_records=exp,
             files=tuple(flist),
+            expected_files=file_count,
         )
-        for d, (cid, aid, exp, flist) in sorted(grouped.items())
+        for d, (cid, aid, exp, file_count, flist) in sorted(grouped.items())
     }
 
 
@@ -136,7 +143,7 @@ def resolve_bronze_date_bounds(
         f"""
         SELECT MIN(source_date), MAX(source_date)
         FROM bronze_meta.partitions
-        WHERE {' AND '.join(clauses)}
+        WHERE {" AND ".join(clauses)}
         """
     )
     with engine.connect() as conn:

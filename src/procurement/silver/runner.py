@@ -10,13 +10,16 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
-from pyspark import StorageLevel
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 
 from procurement.common.dates import today_vn
-from procurement.silver.bronze_reader import read_bronze_tables_by_name
+from procurement.silver.bronze_reader import (
+    BronzeInputError,
+    read_checked_bronze,
+    validate_manifests,
+)
 from procurement.silver.control import (
     PlannedBatch,
     ReceiptStore,
@@ -25,6 +28,7 @@ from procurement.silver.control import (
     resolve_bronze_date_bounds,
     resolve_bronze_manifests,
 )
+from procurement.silver.control.receipts import SKIPPED_EMPTY
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -32,6 +36,7 @@ from procurement.silver.quality import (
     run_post_load_gate,
 )
 from procurement.silver.resources import SPARK_RESOURCES, get_spark_resource
+from procurement.silver.resources.registry import CONTRACTOR_RESULT_V2_SHADOW
 from procurement.spark.cli_common import (
     add_spark_runtime_args,
     render_runner_summary,
@@ -40,11 +45,11 @@ from procurement.spark.cli_common import (
 from procurement.spark.config import SparkSilverSettings
 from procurement.spark.iceberg_writer import (
     abort_wap_branch,
-    ensure_namespace_and_tables,
     publish_wap_branch,
     stage_to_wap_branch,
 )
 from procurement.spark.spark_session import build_spark_session
+from procurement.spark.table_contract import prepare_tables
 
 
 @dataclass(frozen=True)
@@ -68,82 +73,92 @@ def _run_one_batch(
     settings: SparkSilverSettings,
     receipts: ReceiptStore,
     batch: PlannedBatch,
+    prior_receipts: dict[date, SilverReceipt] | None = None,
 ) -> BatchRunSummary:
     spec = get_spark_resource(batch.resource)
+    if (
+        batch.resource == CONTRACTOR_RESULT_V2_SHADOW.name
+        and batch.transform_version == CONTRACTOR_RESULT_V2_SHADOW.transform_version
+        and (settings.iceberg_namespace.startswith("shadow_") or settings.iceberg_namespace == "vneps")
+        and settings.iceberg_catalog_name == "silver"
+    ):
+        spec = CONTRACTOR_RESULT_V2_SHADOW
+    if batch.transform_version != spec.transform_version:
+        raise ValueError("Silver batch transform version does not match the resource")
     branch_name = f"wap_{batch.batch_id}"
     t0 = time.perf_counter()
 
-    # Handle all-empty committed batch without invoking Spark Parquet read
-    if not batch.s3a_uris:
-        empty_receipts = [
-            SilverReceipt(
-                resource=batch.resource,
-                source_date=d.source_date,
-                namespace=settings.iceberg_namespace,
-                input_commit_id=d.commit_id,
-                transform_version=spec.transform_version,
-                batch_id=batch.batch_id,
-                status="PUBLISHED",
-                snapshot_map={},
-                metrics={"raw_input_rows": 0, "valid_rows": 0, "quarantined_rows": 0},
-            )
-            for d in batch.days
-        ]
-        receipts.upsert_many(empty_receipts)
-        return BatchRunSummary(
-            batch_id=batch.batch_id,
-            label=batch.label,
-            status="PUBLISHED",
-            days_count=len(batch.days),
-            raw_input_rows=0,
-            valid_rows=0,
-            quarantined_rows=0,
-            warn_rows=0,
-            wall_s=round(time.perf_counter() - t0, 2),
-            snapshots={},
-        )
-
-    # Mark batch days RUNNING in PostgreSQL control plane
-    receipts.upsert_many(
-        [
-            SilverReceipt(
-                resource=batch.resource,
-                source_date=d.source_date,
-                namespace=settings.iceberg_namespace,
-                input_commit_id=d.commit_id,
-                transform_version=spec.transform_version,
-                batch_id=batch.batch_id,
-                status="RUNNING",
-                snapshot_map={},
-                metrics={},
-            )
-            for d in batch.days
-        ]
-    )
-
-    bronze_by_table = {
-        tbl: df.persist(StorageLevel.DISK_ONLY)
-        for tbl, df in read_bronze_tables_by_name(
-            spark, batch.uris_by_table, spec.bronze_tables
-        ).items()
-    }
-    target_dates = [d.source_date for d in batch.days]
+    days = batch.days
+    bronze_by_table: dict[str, DataFrame] = {}
+    staged_tables: list[str] = []
     try:
-        output = spec.transform_fn(bronze_by_table)
+        inventory = validate_manifests(days, spec.bronze_tables)
+        if any(inventory.values()):
+            bronze_by_table = read_checked_bronze(spark, inventory)
 
-        # 1. Stage all output tables onto isolated Iceberg WAP branch
-        stage_to_wap_branch(
-            spark,
-            catalog=settings.iceberg_catalog_name,
-            namespace=settings.iceberg_namespace,
-            branch_name=branch_name,
-            tables_df=output.tables,
-            target_dates=target_dates,
-            resource=batch.resource,
-            resource_scoped_tables={SHARED_DQ_TABLE, SHARED_QUARANTINE_TABLE},
+        empty_receipts = []
+        for day in days:
+            if day.expected_records:
+                continue
+            previous = (prior_receipts or {}).get(day.source_date)
+            metrics: dict[str, Any] = {"raw_input_rows": 0, "data_preserved": True}
+            if previous and previous.status == "PUBLISHED" and previous.snapshot_map:
+                metrics["previous_publication"] = {
+                    "commit_id": previous.input_commit_id,
+                    "snapshot_map": previous.snapshot_map,
+                }
+            elif previous and "previous_publication" in previous.metrics:
+                metrics["previous_publication"] = previous.metrics["previous_publication"]
+            empty_receipts.append(
+                SilverReceipt(
+                    resource=batch.resource,
+                    source_date=day.source_date,
+                    namespace=settings.iceberg_namespace,
+                    input_commit_id=day.commit_id,
+                    transform_version=spec.transform_version,
+                    batch_id=batch.batch_id,
+                    status=SKIPPED_EMPTY,
+                    snapshot_map={},
+                    metrics=metrics,
+                )
+            )
+        receipts.upsert_many(empty_receipts)
+        days = tuple(d for d in days if d.expected_records)
+        if not days:
+            return BatchRunSummary(
+                batch_id=batch.batch_id,
+                label=batch.label,
+                status="NO_OP",
+                days_count=0,
+                raw_input_rows=0,
+                valid_rows=0,
+                quarantined_rows=0,
+                warn_rows=0,
+                wall_s=round(time.perf_counter() - t0, 2),
+                snapshots={},
+            )
+        target_dates = [d.source_date for d in days]
+        receipts.upsert_many(
+            [
+                SilverReceipt(
+                    resource=batch.resource,
+                    source_date=d.source_date,
+                    namespace=settings.iceberg_namespace,
+                    input_commit_id=d.commit_id,
+                    transform_version=spec.transform_version,
+                    batch_id=batch.batch_id,
+                    status="RUNNING",
+                    snapshot_map={},
+                    metrics={},
+                )
+                for d in days
+            ]
+        )
+        output = spec.transform_fn(
+            {table: frame.drop("_bronze_file") for table, frame in bronze_by_table.items()}
         )
 
-        # 2. Collect accurate per-day inline quality metrics
+        # Validate source and transform counts before staging changes.
         day_metric_rows = output.per_day_metrics.collect()
         per_day_metrics: dict[date, dict[str, Any]] = {}
         totals: dict[str, int] = {
@@ -158,9 +173,43 @@ def _run_one_batch(
         for row in day_metric_rows:
             d_dict = row.asDict(recursive=True)
             src_d = d_dict.pop("source_date")
+            if src_d in per_day_metrics:
+                raise BronzeInputError(f"Duplicate Silver day metrics for {src_d}")
             per_day_metrics[src_d] = {k: int(v or 0) for k, v in d_dict.items()}
             for k, v in per_day_metrics[src_d].items():
                 totals[k] = totals.get(k, 0) + v
+
+        expected = {d.source_date: d.expected_records for d in days}
+        if set(per_day_metrics) != set(expected):
+            raise BronzeInputError("Silver transform did not account for the pinned source dates")
+        for day, count in expected.items():
+            metrics = per_day_metrics[day]
+            valid, quarantine = metrics["valid_rows"], metrics["quarantined_rows"]
+            kept_valid = metrics["retained_valid_rows"]
+            kept_quarantine = metrics["retained_quarantine_rows"]
+            if (
+                count != metrics["raw_input_rows"]
+                or count != valid + quarantine
+                or not 0 <= kept_valid <= valid
+                or not 0 <= kept_quarantine <= quarantine
+            ):
+                raise BronzeInputError(f"Silver transform does not reconcile with Bronze on {day}")
+            if kept_valid == 0:
+                raise BronzeInputError(f"Silver replacement would leave no valid revisions on {day}")
+            metrics["deduplicated_valid_rows"] = valid - kept_valid
+            metrics["deduplicated_quarantine_rows"] = quarantine - kept_quarantine
+
+        staged_tables = list(output.tables)
+        stage_to_wap_branch(
+            spark,
+            catalog=settings.iceberg_catalog_name,
+            namespace=settings.iceberg_namespace,
+            branch_name=branch_name,
+            tables_df=output.tables,
+            target_dates=target_dates,
+            resource=batch.resource,
+            resource_scoped_tables={SHARED_DQ_TABLE, SHARED_QUARANTINE_TABLE},
+        )
 
         # 3. Evaluate inline rules + Post-load SQL Quality Gate on the WAP branch
         inline_ok, inline_evals = evaluate_inline_rules(spec.quality_rules, totals)
@@ -173,7 +222,12 @@ def _run_one_batch(
             quarantine_table=spec.quarantine_table,
             branch_name=branch_name,
             target_dates=target_dates,
-            expected_raw_rows=totals["raw_input_rows"],
+            expected_valid={
+                d: metrics["retained_valid_rows"] for d, metrics in per_day_metrics.items()
+            },
+            expected_quarantine={
+                d: metrics["retained_quarantine_rows"] for d, metrics in per_day_metrics.items()
+            },
         )
 
         if not (inline_ok and gate_ok):
@@ -204,14 +258,14 @@ def _run_one_batch(
                         metrics=per_day_metrics.get(d.source_date, {"raw_input_rows": 0}),
                         error_message=err_msg,
                     )
-                    for d in batch.days
+                    for d in days
                 ]
             )
             return BatchRunSummary(
                 batch_id=batch.batch_id,
                 label=batch.label,
                 status="FAILED",
-                days_count=len(batch.days),
+                days_count=len(days),
                 raw_input_rows=totals["raw_input_rows"],
                 valid_rows=totals["valid_rows"],
                 quarantined_rows=totals["quarantined_rows"],
@@ -221,7 +275,7 @@ def _run_one_batch(
                 error=err_msg,
             )
 
-        # 4. Publish WAP branch atomically to main & record per-day receipts
+        # 4. Publish each verified WAP table to main, then record the batch's per-day receipts.
         snapshots = publish_wap_branch(
             spark,
             catalog=settings.iceberg_catalog_name,
@@ -242,14 +296,14 @@ def _run_one_batch(
                     snapshot_map=snapshots,
                     metrics=per_day_metrics.get(d.source_date, {"raw_input_rows": 0}),
                 )
-                for d in batch.days
+                for d in days
             ]
         )
         return BatchRunSummary(
             batch_id=batch.batch_id,
             label=batch.label,
             status="PUBLISHED",
-            days_count=len(batch.days),
+            days_count=len(days),
             raw_input_rows=totals["raw_input_rows"],
             valid_rows=totals["valid_rows"],
             quarantined_rows=totals["quarantined_rows"],
@@ -258,16 +312,17 @@ def _run_one_batch(
             snapshots=snapshots,
         )
     except Exception as exc:
-        try:
-            abort_wap_branch(
-                spark,
-                catalog=settings.iceberg_catalog_name,
-                namespace=settings.iceberg_namespace,
-                branch_name=branch_name,
-                table_names=list(spec.iceberg_ddls.keys()),
-            )
-        except Exception:
-            pass
+        if staged_tables:
+            try:
+                abort_wap_branch(
+                    spark,
+                    catalog=settings.iceberg_catalog_name,
+                    namespace=settings.iceberg_namespace,
+                    branch_name=branch_name,
+                    table_names=staged_tables,
+                )
+            except Exception:
+                pass
         receipts.upsert_many(
             [
                 SilverReceipt(
@@ -282,7 +337,7 @@ def _run_one_batch(
                     metrics={},
                     error_message=str(exc),
                 )
-                for d in batch.days
+                for d in days
             ]
         )
         raise
@@ -343,9 +398,8 @@ def run_spark_silver(
             spec.bronze_resource,
             start_date,
             end_date,
-            table_names=spec.bronze_tables,
         )
-        published = receipt_store.list_published(
+        published = receipt_store.list_processed(
             cfg.iceberg_namespace,
             spec.name,
             start_date,
@@ -369,18 +423,22 @@ def run_spark_silver(
                 "mode": mode,
                 "batches": [],
                 "missing_bronze_dates": [d.isoformat() for d in missing_dates],
+                "empty_bronze_dates": [
+                    d.isoformat() for d, manifest in manifests.items() if manifest.is_empty
+                ],
                 "wall_s": round(time.perf_counter() - t_total, 2),
                 "status": "NO_OP",
             }
 
         active_spark = spark or build_spark_session(cfg)
         try:
-            ensure_namespace_and_tables(
-                active_spark,
-                catalog=cfg.iceberg_catalog_name,
-                namespace=cfg.iceberg_namespace,
-                table_ddls=spec.iceberg_ddls,
-            )
+            if any(not day.is_empty for batch in batches for day in batch.days):
+                prepare_tables(
+                    active_spark,
+                    catalog=cfg.iceberg_catalog_name,
+                    namespace=cfg.iceberg_namespace,
+                    specs=spec.table_specs,
+                )
             summaries: list[BatchRunSummary] = []
             for batch in batches:
                 summary = _run_one_batch(
@@ -388,13 +446,17 @@ def run_spark_silver(
                     settings=cfg,
                     receipts=receipt_store,
                     batch=batch,
+                    prior_receipts=published,
                 )
                 summaries.append(summary)
         finally:
             if owns_spark:
                 active_spark.stop()
 
-        overall = "FAILED" if any(s.status != "PUBLISHED" for s in summaries) else "PUBLISHED"
+        if any(s.status == "FAILED" for s in summaries):
+            overall = "FAILED"
+        else:
+            overall = "PUBLISHED" if any(s.status == "PUBLISHED" for s in summaries) else "NO_OP"
         return {
             "resource": spec.name,
             "namespace": cfg.iceberg_namespace,
@@ -402,6 +464,9 @@ def run_spark_silver(
             "status": overall,
             "batches": [s.__dict__ for s in summaries],
             "missing_bronze_dates": [d.isoformat() for d in missing_dates],
+            "empty_bronze_dates": [
+                d.isoformat() for d, manifest in manifests.items() if manifest.is_empty
+            ],
             "wall_s": round(time.perf_counter() - t_total, 2),
         }
     finally:
@@ -525,9 +590,8 @@ def run_spark_silver_all(
                             spec.bronze_resource,
                             bounds[0],
                             bounds[1],
-                            table_names=spec.bronze_tables,
                         )
-                        published = receipt_store.list_published(
+                        published = receipt_store.list_processed(
                             cfg.iceberg_namespace,
                             spec.name,
                             bounds[0],
@@ -552,6 +616,11 @@ def run_spark_silver_all(
                                     "status": "NO_OP",
                                     "batches": [],
                                     "missing_bronze_dates": [d.isoformat() for d in missing_dates],
+                                    "empty_bronze_dates": [
+                                        d.isoformat()
+                                        for d, manifest in manifests.items()
+                                        if manifest.is_empty
+                                    ],
                                     "wall_s": 0.0,
                                 }
                             )

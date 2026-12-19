@@ -88,6 +88,8 @@ def run_bid_opening_watcher(context, config: WatcherConfig):
         context.add_output_metadata({"report": MetadataValue.json(report)})
         for item in (report.get("check") or {}).get("days") or []:
             day_str = item.get("day")
+            if item.get("status") == "error":
+                context.log.warning(f"Metadata mở tài chính lỗi ngày {day_str}, sẽ thử lại sau.")
             if day_str and item.get("status") == "checked":
                 context.log_event(
                     AssetMaterialization(
@@ -110,7 +112,7 @@ def run_bid_opening_watcher(context, config: WatcherConfig):
 
 @job(
     name="bid_opening_watcher_job",
-    description="Unified Bid-Opening watcher job supporting mode='check' (due dates) or mode='seed'.",
+    description="Theo dõi mở thầu muộn theo thông báo. Chọn seed, check hoặc both.",
     tags={"dagster/max_retries": "0"},
 )
 def bid_opening_watcher_job():

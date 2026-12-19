@@ -15,7 +15,7 @@ from procurement.silver.resources.bid_opening import transform_bid_opening
 from procurement.silver.resources.contract_performance import transform_contract_performance
 from procurement.silver.resources.contractor_result import transform_contractor_result
 from procurement.silver.resources.notice import transform_notice
-from procurement.silver.resources.registry import SPARK_RESOURCES
+from procurement.silver.resources.registry import CONTRACTOR_RESULT_V2_SHADOW, SPARK_RESOURCES
 from procurement.spark.config import SparkSilverSettings
 from procurement.spark.spark_session import build_spark_session
 
@@ -198,6 +198,28 @@ def test_contract_performance_transform(spark):
     assert len(p_rows) == 1
     assert p_rows[0]["is_completed"] is True
     assert p_rows[0]["dq_status"] == "VALID"
+
+
+def test_contractor_result_selection_fields_shadow(spark):
+    rows = [
+        {"id": "offline", "isInternet": 0, "notifyNo": "IB1", "bidForm": " CDTRG "},
+        {"id": "online", "isInternet": "1", "notifyId": " n1 "},
+        {"id": "unknown", "isInternet": "?", "notifyId": " "},
+        {"id": "missing"},
+    ]
+    inputs = {"contractor_result_detail": _bronze_df(
+        spark, [_row({"bideContractorInputResultDTO": r}, r["id"]) for r in rows]
+    )}
+    v1 = transform_contractor_result(inputs).tables["result_revision"]
+    v2 = CONTRACTOR_RESULT_V2_SHADOW.transform_fn(inputs).tables["result_revision"]
+    assert v2.columns == [*v1.columns, "notify_id", "is_internet", "bid_form"]
+    assert v2.schema.names == T.StructType.fromDDL(CONTRACTOR_RESULT_V2_SHADOW.iceberg_ddls["result_revision"]).names
+    assert {r[0]: tuple(r[1:]) for r in v2.select("result_id", "notify_id", "is_internet", "bid_form").collect()} == {
+        "offline": (None, False, "CDTRG"),
+        "online": ("n1", True, None),
+        "unknown": (None, None, None),
+        "missing": (None, None, None),
+    }
 
 
 def test_contractor_result_transform_winners_consortium_and_suspect_date(spark):

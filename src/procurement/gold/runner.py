@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import gc
+import hashlib
+import json
 import logging
 import time
 import uuid
@@ -15,6 +17,12 @@ from pyspark.sql import functions as F
 
 from procurement.common.dates import today_vn
 from procurement.gold.control import GoldWatermarkStore
+from procurement.gold.control.releases import (
+    GoldRelease,
+    GoldReleaseStore,
+    ReleaseConflict,
+    branch_snapshots,
+)
 from procurement.gold.core.award import build_award
 from procurement.gold.core.competition import build_competition
 from procurement.gold.core.demand import build_demand
@@ -28,7 +36,13 @@ from procurement.gold.functions import register_gold_functions
 from procurement.gold.marts.dimensions import build_public_dimensions
 from procurement.gold.marts.facts import build_public_facts
 from procurement.gold.quality import run_gold_quality_gate
-from procurement.gold.schema import CORE_MERGE_KEYS, GOLD_CORE_DDLS, GOLD_MART_DDLS
+from procurement.gold.schema import (
+    CORE_INCREMENTAL_DATE_COLUMNS,
+    CORE_MERGE_KEYS,
+    GOLD_CORE_CONTRACTS,
+    GOLD_MART_CONTRACTS,
+    MART_SPECS,
+)
 from procurement.gold.source import (
     load_silver_incremental_deltas,
     load_silver_views,
@@ -42,109 +56,49 @@ from procurement.spark.iceberg_writer import (
     publish_wap_branch,
 )
 from procurement.spark.spark_session import build_spark_session
+from procurement.spark.table_contract import (
+    TableContractError,
+    prepare_tables,
+    validate_existing_tables,
+)
 
 logger = logging.getLogger(__name__)
 
-_MOR_PROPS: dict[str, str] = {
-    "write.delete.mode": "merge-on-read",
-    "write.update.mode": "merge-on-read",
-    "write.merge.mode": "merge-on-read",
-}
+_MONTHLY_PARTITIONED_FACTS = tuple(
+    name for name, spec in MART_SPECS.items() if spec.incremental_write == "overwrite_months"
+)
+_UNSCOPED_INPUT_TABLES = (
+    "result_revision", "award_lot", "award_contractor",
+    "package_location", "notice_location", "opening_submission",
+)
+# Advance when Gold business rules, taxonomy, output contracts, or publication checks change.
+_GOLD_MODEL_VERSION = "gold-r3.2-v1"
 
 
-def _ensure_core_mor_properties(
+def _prepare_gold_outputs(
     spark: SparkSession,
     *,
     catalog: str,
-    core_namespace: str,
-    table_names: list[str] | tuple[str, ...],
+    core_namespace: str | None,
+    gold_namespace: str,
+    bootstrap: bool,
 ) -> None:
-    """Idempotently enforce Merge-on-Read table properties on Gold Core Iceberg tables."""
-    for table_name in table_names:
-        full_name = f"{catalog}.{core_namespace}.{table_name}"
-        try:
-            rows = spark.sql(f"SHOW TBLPROPERTIES {full_name}").collect()
-            props: dict[str, str] = {}
-            for row in rows:
-                if hasattr(row, "asDict"):
-                    d = row.asDict(recursive=False)
-                    k = d.get("key")
-                    v = d.get("value")
-                    if k is not None:
-                        props[str(k)] = str(v)
-                elif len(row) >= 2:
-                    props[str(row[0])] = str(row[1])
-            if props and all(props.get(k) == v for k, v in _MOR_PROPS.items()):
-                continue
-        except Exception:
-            pass
-        spark.sql(
-            f"""
-            ALTER TABLE {full_name} SET TBLPROPERTIES (
-                'write.delete.mode' = 'merge-on-read',
-                'write.update.mode' = 'merge-on-read',
-                'write.merge.mode' = 'merge-on-read'
-            )
-            """
-        )
-
-
-def _ensure_gold_namespace_and_tables(
-    spark: SparkSession,
-    *,
-    catalog: str,
-    namespace: str,
-    full_ddls: dict[str, str],
-) -> None:
-    """Create Iceberg namespace and tables using complete Gold DDL templates."""
-    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{namespace}")
-    core_created: list[str] = []
-    for table_name, ddl_template in full_ddls.items():
-        full_name = f"{catalog}.{namespace}.{table_name}"
-        spark.sql(ddl_template.format(full_name=full_name))
-        if table_name in CORE_MERGE_KEYS:
-            core_created.append(table_name)
-    if core_created:
-        _ensure_core_mor_properties(
-            spark, catalog=catalog, core_namespace=namespace, table_names=core_created
-        )
-
-
-_STATIC_GOLD_DIMS: frozenset[str] = frozenset(
-    {
-        "dim_value_band",
-        "dim_duration_metric",
-        "dim_progress_status",
-    }
-)
-
-_MONTHLY_PARTITIONED_FACTS: frozenset[str] = frozenset(
-    {
-        "fact_demand_daily",
-        "fact_notice_daily",
-        "fact_award_daily",
-        "fact_savings_daily",
-        "fact_duration_daily",
-        "fact_supplier_daily",
-        "fact_bidding_competition_daily",
-    }
-)
-
-_CORE_FACT_DATE_COLS: dict[str, tuple[str, ...]] = {
-    "fact_procurement_demand": ("package_published_date_key",),
-    "fact_tender_notice": ("published_date_key",),
-    "fact_award": ("award_published_date_key",),
-    "fact_savings": ("comparison_date_key",),
-    "fact_bidding_competition": ("report_date",),
-    "fact_selection_round": (
-        "first_notice_date_key",
-        "close_date_key",
-        "first_award_published_date_key",
-        "complete_award_published_date_key",
-        "actual_open_date_key",
-        "contract_complete_date_key",
-    ),
-}
+    """Check both output tiers before any table creation or data staging."""
+    contracts = [(gold_namespace, GOLD_MART_CONTRACTS)]
+    if core_namespace is not None:
+        contracts.insert(0, (core_namespace, GOLD_CORE_CONTRACTS))
+    pending = [
+        (namespace, validate_existing_tables(
+            spark, catalog=catalog, namespace=namespace, specs=tuple(specs.values())
+        ))
+        for namespace, specs in contracts
+    ]
+    for namespace, specs in pending:
+        if specs and not bootstrap:
+            names = ", ".join(spec.name for spec in specs)
+            raise TableContractError(f"Missing Gold tables in {namespace}: {names}. Run a rebuild.")
+        if specs:
+            prepare_tables(spark, catalog=catalog, namespace=namespace, specs=specs)
 
 
 def _collect_affected_mart_months(
@@ -156,7 +110,7 @@ def _collect_affected_mart_months(
 ) -> tuple[list[date], bool]:
     """Collect distinct affected month starts (and whether NULL date is affected) from delta_core + pre-merge keys."""
     month_dfs: list[DataFrame] = []
-    for core_tbl, date_cols in _CORE_FACT_DATE_COLS.items():
+    for core_tbl, date_cols in CORE_INCREMENTAL_DATE_COLUMNS.items():
         delta_df = delta_core.get(core_tbl)
         if delta_df is None:
             continue
@@ -293,16 +247,23 @@ def run_spark_gold_rebuild(
     persist_core: bool = True,
     settings: SparkSilverSettings | None = None,
     spark: SparkSession | None = None,
+    silver_snapshots: dict[str, int | None] | None = None,
+    publish_manifest: bool = False,
+    skip_matching_release: bool = False,
 ) -> dict[str, Any]:
     """Full Two-Tier Gold rebuild on Spark 4.0 + Iceberg WAP.
 
-    1. Pins all 12 Silver tables to their current ``main`` Iceberg snapshot_ids.
+    1. Uses the supplied Silver snapshots or pins all 12 Silver tables to their current refs.
     2. Computes Tier 1 (Gold Core atomic entity tables) and optionally publishes them
        to ``lake.<core_namespace>.*`` via WAP for BI drill-down and future MERGE INTO.
     3. Aggregates Tier 2 (17 public dim_* & fact_*_daily) into WAP branch of
        ``lake.<gold_namespace>.*``, runs pre-publish Quality Gate, and fast-forwards.
     4. Records the run & Silver snapshot watermarks in PostgreSQL ``gold_spark_meta.runs``.
     """
+    if skip_matching_release and not publish_manifest:
+        raise ValueError("Release comparison requires manifest publication")
+    if publish_manifest and (not persist_core or not core_namespace or core_namespace == gold_namespace):
+        raise ValueError("Manifest publication requires separate Core and Mart namespaces")
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
     src_ns = silver_namespace or cfg.iceberg_namespace
     ev_end = event_end or today_vn()
@@ -327,6 +288,8 @@ def run_spark_gold_rebuild(
     active_spark = spark or build_spark_session(cfg)
     persisted: list[DataFrame] = []
     silver_snaps: dict[str, int | None] = {}
+    release_store = GoldReleaseStore(engine) if publish_manifest else None
+    publication_started = False
 
     def _pin_disk(df: DataFrame, view_name: str) -> DataFrame:
         p = df.persist(StorageLevel.DISK_ONLY)
@@ -345,12 +308,60 @@ def run_spark_gold_rebuild(
 
     try:
         cat = cfg.iceberg_catalog_name
-        register_gold_functions(active_spark)
-
+        expected_release = None
+        output_snapshots: dict[str, int] = {}
+        if release_store is not None:
+            release_store.ensure_schema()
+            expected_release = release_store.active(gold_namespace)
         # 1. Pin Silver to a consistent point-in-time snapshot
-        silver_snaps = read_silver_snapshot_ids(
-            active_spark, catalog=cat, silver_namespace=src_ns
+        silver_snaps = (
+            read_silver_snapshot_ids(
+                active_spark, catalog=cat, silver_namespace=src_ns
+            )
+            if silver_snapshots is None
+            else silver_snapshots
         )
+        fingerprint = None
+        if release_store is not None:
+            fingerprint = hashlib.sha256(json.dumps({
+                "catalog": cat,
+                "silver_namespace": src_ns,
+                "core_namespace": core_namespace,
+                "gold_namespace": gold_namespace,
+                "silver_snapshots": silver_snaps,
+                "event_start": event_start.isoformat(),
+                "event_end": ev_end.isoformat(),
+                "observation_day": obs_day.isoformat(),
+                "model_version": _GOLD_MODEL_VERSION,
+            }, sort_keys=True).encode()).hexdigest()
+            required_tables = {
+                *(f"{core_namespace}.{table}" for table in GOLD_CORE_CONTRACTS),
+                *(f"{gold_namespace}.{table}" for table in GOLD_MART_CONTRACTS),
+            }
+            if (
+                skip_matching_release
+                and expected_release is not None
+                and expected_release.fingerprint == fingerprint
+                and expected_release.snapshots.keys() == required_tables
+                and expected_release.refs_retained(active_spark, cat)
+            ):
+                if release_store.active(gold_namespace) != expected_release:
+                    raise ReleaseConflict(f"Gold release changed for {gold_namespace}; retry")
+                return {
+                    "run_id": expected_release.run_id,
+                    "status": "NO_OP",
+                    "mode": "incremental",
+                    "silver_namespace": src_ns,
+                    "core_namespace": core_namespace,
+                    "gold_namespace": gold_namespace,
+                    "award_amount_sum": "0",
+                    "table_counts": {},
+                    "wall_s": round(time.perf_counter() - t_total, 2),
+                }
+            if skip_matching_release:
+                logger.info("Gold manifest inputs changed or need repair; rebuilding from pinned snapshots")
+
+        register_gold_functions(active_spark)
         watermarks.record_run(
             run_id=run_id,
             gold_namespace=gold_namespace,
@@ -373,15 +384,13 @@ def run_spark_gold_rebuild(
 
         # Prepare Tier 1 Core WAP branch up front so each table streams directly to Iceberg
         # and downstream steps read compact Parquet instead of holding huge DataFrames in RAM.
-        core_table_names = list(GOLD_CORE_DDLS.keys())
+        _prepare_gold_outputs(
+            active_spark, catalog=cat, core_namespace=core_namespace if persist_core else None,
+            gold_namespace=gold_namespace, bootstrap=True,
+        )
+        core_table_names = list(GOLD_CORE_CONTRACTS)
         core_branch_open = False
         if persist_core and core_namespace:
-            _ensure_gold_namespace_and_tables(
-                active_spark,
-                catalog=cat,
-                namespace=core_namespace,
-                full_ddls=GOLD_CORE_DDLS,
-            )
             for tname in core_table_names:
                 active_spark.sql(
                     f"ALTER TABLE {cat}.{core_namespace}.{tname} CREATE OR REPLACE BRANCH `{core_branch}`"
@@ -432,19 +441,28 @@ def run_spark_gold_rebuild(
             if core_branch_open:
                 active_spark.conf.unset("spark.wap.branch")
                 assert core_namespace is not None
-                publish_wap_branch(
-                    active_spark,
-                    catalog=cat,
-                    namespace=core_namespace,
-                    branch_name=core_branch,
-                    table_names=core_table_names,
-                )
-                core_branch_open = False
-                # Re-bind core_* TempViews to published main tables for Tier 2 Marts
-                for tname in core_table_names:
-                    active_spark.read.table(f"{cat}.{core_namespace}.{tname}").createOrReplaceTempView(
-                        f"core_{tname}"
+                if publish_manifest:
+                    output_snapshots.update(branch_snapshots(
+                        active_spark, catalog=cat, namespace=core_namespace,
+                        branch=core_branch, tables=core_table_names,
+                    ))
+                else:
+                    publish_wap_branch(
+                        active_spark, catalog=cat, namespace=core_namespace,
+                        branch_name=core_branch, table_names=core_table_names,
                     )
+                core_branch_open = False
+                for tname in core_table_names:
+                    name = f"{core_namespace}.{tname}"
+                    if publish_manifest:
+                        core_df = (
+                            active_spark.read.format("iceberg")
+                            .option("snapshot-id", str(output_snapshots[name]))
+                            .load(f"{cat}.{name}")
+                        )
+                    else:
+                        core_df = active_spark.table(f"{cat}.{name}")
+                    core_df.createOrReplaceTempView(f"core_{tname}")
         except Exception:
             if core_branch_open and core_namespace:
                 active_spark.conf.unset("spark.wap.branch")
@@ -462,12 +480,6 @@ def run_spark_gold_rebuild(
         mart_facts = build_public_facts(active_spark, build_cfg)
         all_marts: dict[str, DataFrame] = {**mart_dims, **mart_facts}
 
-        _ensure_gold_namespace_and_tables(
-            active_spark,
-            catalog=cat,
-            namespace=gold_namespace,
-            full_ddls=GOLD_MART_DDLS,
-        )
         try:
             _stage_full_replace_wap(
                 active_spark,
@@ -485,13 +497,16 @@ def run_spark_gold_rebuild(
             if not gate.passed:
                 raise ValueError(f"Gold WAP Quality Gate failed: {'; '.join(gate.failures)}")
 
-            publish_wap_branch(
-                active_spark,
-                catalog=cat,
-                namespace=gold_namespace,
-                branch_name=mart_branch,
-                table_names=list(all_marts.keys()),
-            )
+            if publish_manifest:
+                output_snapshots.update(branch_snapshots(
+                    active_spark, catalog=cat, namespace=gold_namespace,
+                    branch=mart_branch, tables=list(GOLD_MART_CONTRACTS),
+                ))
+            else:
+                publish_wap_branch(
+                    active_spark, catalog=cat, namespace=gold_namespace,
+                    branch_name=mart_branch, table_names=list(all_marts),
+                )
         except Exception:
             abort_wap_branch(
                 active_spark,
@@ -503,23 +518,31 @@ def run_spark_gold_rebuild(
             raise
 
         wall_s = round(time.perf_counter() - t_total, 2)
-        watermarks.record_run(
-            run_id=run_id,
-            gold_namespace=gold_namespace,
-            core_namespace=core_namespace if persist_core else None,
-            silver_namespace=src_ns,
-            mode="rebuild",
-            event_start=event_start,
-            event_end=ev_end,
-            observation_day=obs_day,
-            status="PUBLISHED",
-            silver_snapshots=silver_snaps,
-            table_counts=gate.table_counts,
-            wall_s=wall_s,
-        )
+        if release_store is not None:
+            publication_started = True
+            release_store.publish(
+                gold_namespace, GoldRelease(run_id, output_snapshots, fingerprint=fingerprint),
+                expected=expected_release, table_counts=gate.table_counts, wall_s=wall_s,
+            )
+        else:
+            watermarks.record_run(
+                run_id=run_id,
+                gold_namespace=gold_namespace,
+                core_namespace=core_namespace if persist_core else None,
+                silver_namespace=src_ns,
+                mode="rebuild",
+                event_start=event_start,
+                event_end=ev_end,
+                observation_day=obs_day,
+                status="PUBLISHED",
+                silver_snapshots=silver_snaps,
+                table_counts=gate.table_counts,
+                wall_s=wall_s,
+            )
         return {
             "run_id": run_id,
             "status": "PUBLISHED",
+            "mode": "rebuild",
             "silver_namespace": src_ns,
             "core_namespace": core_namespace if persist_core else None,
             "gold_namespace": gold_namespace,
@@ -531,6 +554,9 @@ def run_spark_gold_rebuild(
             "wall_s": wall_s,
         }
     except Exception as exc:
+        if publication_started:
+            # The server may have committed the pointer before connection loss.
+            raise
         wall_s = round(time.perf_counter() - t_total, 2)
         try:
             watermarks.record_run(
@@ -817,13 +843,31 @@ def run_spark_gold_incremental(
     core_namespace: str = "gold_spark_core",
     settings: SparkSilverSettings | None = None,
     spark: SparkSession | None = None,
+    publish_manifest: bool = False,
 ) -> dict[str, Any]:
     """Incremental Two-Tier Gold run using Iceberg ``start-snapshot-id`` + ``MERGE INTO``.
 
-    - Returns ``NO_OP`` immediately if all 12 Silver table snapshots match the last PUBLISHED run.
+    - Returns ``NO_OP`` if the Silver snapshots and requested dates match the last PUBLISHED run.
     - Safely falls back to ``run_spark_gold_rebuild`` if no prior watermark exists or if an
       intermediate Silver snapshot was expired / overwritten (non-append).
+    - Rebuilds when changed inputs or request dates lack verified scoped replacement.
+    - With manifest publication, compares the active fingerprint and otherwise rebuilds
+      from pinned Silver snapshots until incremental dependency coverage is verified.
     """
+    if publish_manifest:
+        return run_spark_gold_rebuild(
+            event_start=event_start,
+            event_end=event_end,
+            observation_day=observation_day,
+            silver_namespace=silver_namespace,
+            gold_namespace=gold_namespace,
+            core_namespace=core_namespace,
+            settings=settings,
+            spark=spark,
+            publish_manifest=True,
+            skip_matching_release=True,
+        )
+
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
     src_ns = silver_namespace or cfg.iceberg_namespace
     ev_end = event_end or today_vn()
@@ -865,10 +909,31 @@ def run_spark_gold_incremental(
         persisted.append(p)
         return p
 
+    def _rebuild_from_snapshots(snapshots: dict[str, int | None]) -> dict[str, Any]:
+        return run_spark_gold_rebuild(
+            event_start=event_start,
+            event_end=ev_end,
+            observation_day=obs_day,
+            silver_namespace=src_ns,
+            gold_namespace=gold_namespace,
+            core_namespace=core_namespace,
+            persist_core=True,
+            settings=cfg,
+            spark=active_spark,
+            silver_snapshots=snapshots,
+        )
+
     try:
         curr_snaps = read_silver_snapshot_ids(
             active_spark, catalog=cat, silver_namespace=src_ns
         )
+        if (
+            prev.get("event_start", event_start) != event_start
+            or prev.get("event_end", ev_end) != ev_end
+            or prev.get("observation_day", obs_day) != obs_day
+        ):
+            logger.info("Gold event bounds or observation day changed; rebuilding from pinned snapshots")
+            return _rebuild_from_snapshots(curr_snaps)
         if curr_snaps == prev_snaps:
             return {
                 "run_id": f"noop_{uuid.uuid4().hex[:8]}",
@@ -881,6 +946,18 @@ def run_spark_gold_incremental(
                 "table_counts": {},
                 "wall_s": round(time.perf_counter() - t_total, 2),
             }
+
+        # The legacy scope planner cannot derive parent invalidation from child deltas.
+        # Result revisions also require removal of superseded award keys.
+        unscoped_inputs = [
+            table for table in _UNSCOPED_INPUT_TABLES if curr_snaps.get(table) != prev_snaps.get(table)
+        ]
+        if unscoped_inputs:
+            logger.info(
+                "Gold rebuild required for inputs without verified scope: %s",
+                ", ".join(unscoped_inputs),
+            )
+            return _rebuild_from_snapshots(curr_snaps)
 
         run_id = f"gold_inc_{uuid.uuid4().hex[:10]}"
         core_branch = f"wap_core_{run_id}"
@@ -920,30 +997,16 @@ def run_spark_gold_incremental(
                 type(exc).__name__,
                 exc,
             )
-            return run_spark_gold_rebuild(
-                event_start=event_start,
-                event_end=ev_end,
-                observation_day=obs_day,
-                silver_namespace=src_ns,
-                gold_namespace=gold_namespace,
-                core_namespace=core_namespace,
-                persist_core=True,
-                settings=cfg,
-                spark=active_spark,
-            )
+            return _rebuild_from_snapshots(curr_snaps)
 
         if affected_count == 0:
-            return {
-                "run_id": run_id,
-                "status": "NO_OP",
-                "mode": "incremental",
-                "silver_namespace": src_ns,
-                "core_namespace": core_namespace,
-                "gold_namespace": gold_namespace,
-                "award_amount_sum": "0",
-                "table_counts": {},
-                "wall_s": round(time.perf_counter() - t_total, 2),
-            }
+            logger.warning("Silver snapshots changed without verified Gold scopes; rebuilding")
+            return _rebuild_from_snapshots(curr_snaps)
+
+        _prepare_gold_outputs(
+            active_spark, catalog=cat, core_namespace=core_namespace,
+            gold_namespace=gold_namespace, bootstrap=False,
+        )
 
         try:
             register_gold_functions(active_spark)
@@ -990,14 +1053,7 @@ def run_spark_gold_incremental(
                 delta_core=delta_core,
             )
 
-            # Ensure Merge-on-Read on all 10 Gold Core tables so MERGE INTO avoids full-table CoW rewrites
-            core_names = list(delta_core.keys())
-            _ensure_core_mor_properties(
-                active_spark,
-                catalog=cat,
-                core_namespace=core_namespace,
-                table_names=core_names,
-            )
+            core_names = list(delta_core)
 
             # MERGE INTO Tier 1 Gold Core on WAP branch
             for tname in core_names:
@@ -1065,10 +1121,12 @@ def run_spark_gold_incremental(
             mart_dims = build_public_dimensions(active_spark)
             mart_facts = build_public_facts(active_spark, build_cfg)
 
-            full_replace_marts: dict[str, DataFrame] = {
-                k: v for k, v in mart_dims.items() if k not in _STATIC_GOLD_DIMS
+            all_marts = {**mart_dims, **mart_facts}
+            full_replace_marts = {
+                name: df
+                for name, df in all_marts.items()
+                if MART_SPECS[name].incremental_write == "replace"
             }
-            full_replace_marts["fact_status_daily"] = mart_facts["fact_status_daily"]
 
             partition_overwrite_marts: dict[str, DataFrame] = {}
             month_cond: Column | None = None

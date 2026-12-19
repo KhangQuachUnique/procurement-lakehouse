@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
+from procurement.bronze.paths import dataset_prefix
 from procurement.common.catalog import get_resource
 from procurement.common.settings import settings
 from procurement.ingestion.coverage import read_coverage
@@ -21,11 +22,18 @@ from procurement.quality.contracts import (
 )
 from procurement.quality.files import now, read_json, safe_error, write_json
 from procurement.quality.storage import read_quality_contexts
-from procurement.storage.committed import CommittedDay, iter_committed_records
+from procurement.storage.committed import CommittedDay, iter_committed_records, layered_days
 
 
 def frozen_selection(fs, resource, start, end):
     definition = get_resource(resource)
+    if settings.LAYERED_STORAGE:
+        return [
+            {"resource": resource, "date": str(day), "run_id": selected.run_id if selected else None,
+             "expected_records": selected.expected_records if selected else 0,
+             "files": [list(f) for f in selected.files] if selected else []}
+            for day, selected in layered_days(definition, start, end)
+        ]
     result = []
     for day in read_coverage(fs, definition.identity, start, end):
         item = {"resource": resource, "date": str(day.source_date), "run_id": None,
@@ -33,7 +41,7 @@ def frozen_selection(fs, resource, start, end):
         if day.effective:
             item.update(run_id=day.effective.run_id, expected_records=day.effective.bronze_records)
             for table in definition.tables:
-                prefix = (f"{settings.OBJECT_STORAGE_BUCKET}/bronze/{definition.identity.source}/"
+                prefix = (f"{dataset_prefix(settings.OBJECT_STORAGE_BUCKET, definition.identity.source)}/"
                           f"{table}/source_date={day.source_date}/run_id={day.effective.run_id}")
                 item["files"].extend([table, key] for key in sorted(fs.glob(f"{prefix}/*.parquet")))
         result.append(item)

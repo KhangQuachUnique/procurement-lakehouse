@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 import dlt
 import s3fs
 
+from procurement.bronze.paths import physical_dataset
 from procurement.common.cancellation import INTERRUPTIONS
 from procurement.common.dates import api_day_window, validate_page_size
 from procurement.common.errors import build_error_record
@@ -65,7 +66,7 @@ def _create_pipeline(spec: ResourceSpec, source_date: date, run_id: str):
     return dlt.pipeline(
         pipeline_name=_attempt_pipeline_name(spec, source_date, run_id),
         destination=create_bronze_destination(source_partition_date=source_date, run_id=run_id),
-        dataset_name=spec.dataset_name,
+        dataset_name=physical_dataset(spec.dataset_name),
         **options,
     )
 

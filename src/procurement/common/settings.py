@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Settings(BaseModel):
@@ -32,6 +32,7 @@ class Settings(BaseModel):
     OBJECT_STORAGE_ENDPOINT: str = "http://localhost:8333"
     OBJECT_STORAGE_ACCESS_KEY: str | None = Field(default=None, repr=False)
     OBJECT_STORAGE_SECRET_KEY: str | None = Field(default=None, repr=False)
+    LAYERED_STORAGE: bool = False
     OBJECT_STORAGE_BUCKET: str = "procurement-lakehouse"
     ICEBERG_CATALOG_URI: str = "http://localhost:8181"
     ICEBERG_WAREHOUSE: str = "s3://warehouse"
@@ -53,6 +54,12 @@ class Settings(BaseModel):
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("Endpoint must be an absolute HTTP(S) URL")
         return value
+
+    @model_validator(mode="after")
+    def check_layered_storage(self):
+        if self.LAYERED_STORAGE and self.OBJECT_STORAGE_BUCKET != "bronze":
+            raise ValueError("Layered storage requires OBJECT_STORAGE_BUCKET=bronze")
+        return self
 
     @field_validator("LOG_LEVEL")
     @classmethod

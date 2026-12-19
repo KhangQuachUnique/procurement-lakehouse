@@ -1,0 +1,6 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duyệt S3 · VNEPS</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><div class="brand"><div><small>VN PROCUREMENT LAKEHOUSE / S3</small><h1>Kho dữ liệu</h1></div><a class="demo" href="http://127.0.0.1:8088/superset/dashboard/21/">Dashboard thị trường ↗</a></div></header>
+<main class="shell"><nav class="tabs" id="buckets"></nav>
+<section class="intro"><div><h2 id="path"></h2><p>Chỉ đọc · Đường dẫn vật lý bao gồm cả các lần ghi cũ. Tra bronze_meta.partitions để xác định commit hiện hành.</p></div><button id="reload">Tải lại</button></section>
+<article class="panel"><div id="crumb"></div><div class="ph"><input type="search" placeholder="Lọc tên trong trang…" id="search"><span id="count" role="status"></span></div><div class="tablewrap"><table><thead><tr><th>Tên</th><th>Dung lượng</th><th>Cập nhật (giờ Việt Nam)</th><th>Đường dẫn</th></tr></thead><tbody id="rows"></tbody></table></div><div class="pager"><button id="prev">← Trang trước</button><button id="next">Trang sau →</button></div></article></main>
+<script src="/storage.js"></script></body></html>

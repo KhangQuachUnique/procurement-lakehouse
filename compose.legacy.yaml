@@ -1,0 +1,353 @@
+name: procurement-lakehouse
+
+# ==============================================================================
+# PROCUREMENT LAKEHOUSE - SIMPLIFIED & PORTABLE DOCKER COMPOSE
+#
+# Core stack (SeaweedFS S3 + Iceberg REST + 1 PostgreSQL + Dagster):
+#   docker compose up -d
+#
+# Core stack + Spark Standalone cluster (Master + N Workers):
+#   docker compose --profile spark up -d
+#   docker compose --profile spark up -d --scale spark-worker=2
+#
+# Core stack + BI serving layer (Trino + Apache Superset):
+#   docker compose --profile bi up -d --build
+#
+# Stop all:
+#   docker compose --profile spark --profile bi down
+# ==============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-dagster: &dagster
+  build:
+    context: .
+    dockerfile: infra/docker/Dockerfile.app
+    args:
+      UV_EXTRA: orchestration
+      INSTALL_SPARK: "true"
+  environment: &dagster-env
+    DAGSTER_HOME: /var/lib/procurement/dagster
+    DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:-dagster}
+  volumes:
+    - dagster-state:/var/lib/procurement/dagster
+    - ./infra/dagster/dagster.yaml:/var/lib/procurement/dagster/dagster.yaml:ro
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 60s
+  logging: *default-logging
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. STORAGE & CATALOG (SeaweedFS S3 + Apache Iceberg REST Catalog)
+  # ----------------------------------------------------------------------------
+  object-storage:
+    image: ${OBJECT_STORAGE_IMAGE:-chrislusf/seaweedfs:4.46}
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - mini
+      - -dir=/data
+      - -tableBucket=warehouse
+    environment:
+      AWS_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY:-procurement_admin}
+      AWS_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_KEY:-change_this_to_a_long_random_password}
+      S3_BUCKET: ${OBJECT_STORAGE_BUCKET:-procurement-lakehouse}
+    ports:
+      - "${OBJECT_STORAGE_BIND_ADDRESS:-127.0.0.1}:${OBJECT_STORAGE_API_PORT:-8333}:8333"
+      - "${ICEBERG_CATALOG_BIND_ADDRESS:-127.0.0.1}:${ICEBERG_CATALOG_PORT:-8181}:8181"
+      - "127.0.0.1:${OBJECT_STORAGE_ADMIN_PORT:-23646}:23646"
+      - "127.0.0.1:${OBJECT_STORAGE_FILER_PORT:-8888}:8888"
+    volumes:
+      - object-storage-data:/data
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  # ----------------------------------------------------------------------------
+  # 2. CONSOLIDATED METADATA DATABASE (PostgreSQL 17: procurement + dagster DBs)
+  # ----------------------------------------------------------------------------
+  app-postgres:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${APP_POSTGRES_USER:-procurement}
+      POSTGRES_DB: ${APP_POSTGRES_DB:-procurement}
+      POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:-password}
+    ports:
+      - "${APP_POSTGRES_PORT:-25432}:5432"
+    volumes:
+      - app-postgres-data:/var/lib/postgresql/data
+      - ./infra/docker/postgres-init.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U ${APP_POSTGRES_USER:-procurement} -d ${APP_POSTGRES_DB:-procurement}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # 3. ONE-SHOT SCHEMA MIGRATION (Alembic)
+  # ----------------------------------------------------------------------------
+  db-migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.app
+      args:
+        UV_EXTRA: metadata
+    restart: "no"
+    logging: *default-logging
+    command: [alembic, upgrade, head]
+    environment:
+      APP_DATABASE_URL: ${CONTAINER_APP_DATABASE_URL:-postgresql+psycopg://${APP_POSTGRES_USER:-procurement}:${APP_POSTGRES_PASSWORD:-password}@app-postgres:5432/${APP_POSTGRES_DB:-procurement}}
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+
+  # ----------------------------------------------------------------------------
+  # 4. DAGSTER ORCHESTRATION (Code Location + Webserver + Daemon)
+  # ----------------------------------------------------------------------------
+  dagster-code-location:
+    <<: *dagster
+    command: [dagster, api, grpc, --host, 0.0.0.0, --port, "4000", --module-name, procurement.orchestration.definitions]
+    ports:
+      - "${SPARK_LOCAL_IP:-127.0.0.1}:${SPARK_DRIVER_PORT:-39000}:${SPARK_DRIVER_PORT:-39000}"
+      - "${SPARK_LOCAL_IP:-127.0.0.1}:${SPARK_BLOCKMANAGER_PORT:-39001}:${SPARK_BLOCKMANAGER_PORT:-39001}"
+    environment:
+      <<: *dagster-env
+      ORCHESTRATION_ENABLED: "true"
+      OBJECT_STORAGE_ENDPOINT: ${OBJECT_STORAGE_ENDPOINT:-http://object-storage:8333}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-procurement-lakehouse}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-procurement_admin}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-change_this_to_a_long_random_password}
+      ICEBERG_CATALOG_URI: ${ICEBERG_CATALOG_URI:-http://object-storage:8181}
+      ICEBERG_WAREHOUSE: ${ICEBERG_WAREHOUSE:-s3://warehouse}
+      SILVER_TARGET_NAMESPACE: ${SILVER_TARGET_NAMESPACE:-silver}
+      GOLD_TARGET_NAMESPACE: ${GOLD_TARGET_NAMESPACE:-gold}
+      SPARK_SILVER_NAMESPACE: ${SPARK_SILVER_NAMESPACE:-silver_spark}
+      SPARK_K3S_MASTER: ${SPARK_K3S_MASTER:-}
+      SPARK_DRIVER_HOST: ${SPARK_LOCAL_IP:-}
+      SPARK_LOCAL_IP: ${SPARK_DRIVER_BIND_ADDRESS:-0.0.0.0}
+      SPARK_DRIVER_BIND_ADDRESS: ${SPARK_DRIVER_BIND_ADDRESS:-0.0.0.0}
+      SPARK_DRIVER_PORT: ${SPARK_DRIVER_PORT:-39000}
+      SPARK_BLOCKMANAGER_PORT: ${SPARK_BLOCKMANAGER_PORT:-39001}
+      MUASAMCONG_BASE_URL: ${MUASAMCONG_BASE_URL:-https://muasamcong.mof.gov.vn}
+      MUASAMCONG_TOKEN: ${MUASAMCONG_TOKEN:-}
+      MUASAMCONG_TIMEOUT_SECONDS: ${MUASAMCONG_TIMEOUT_SECONDS:-30}
+      MUASAMCONG_MAX_ATTEMPTS: ${MUASAMCONG_MAX_ATTEMPTS:-3}
+      MUASAMCONG_MAX_RETRY_DELAY_SECONDS: ${MUASAMCONG_MAX_RETRY_DELAY_SECONDS:-30}
+      MUASAMCONG_MAX_INFLIGHT: ${MUASAMCONG_MAX_INFLIGHT:-3}
+      MUASAMCONG_REQUEST_INTERVAL_SECONDS: ${MUASAMCONG_REQUEST_INTERVAL_SECONDS:-0}
+      KHLCNT_PACKAGE_WORKERS: ${KHLCNT_PACKAGE_WORKERS:-3}
+      BID_OPENING_DETAIL_WORKERS: ${BID_OPENING_DETAIL_WORKERS:-4}
+      BID_OPENING_MAX_INFLIGHT: ${BID_OPENING_MAX_INFLIGHT:-4}
+      BID_OPENING_REQUEST_INTERVAL_SECONDS: ${BID_OPENING_REQUEST_INTERVAL_SECONDS:-0.1}
+      BRONZE_BATCH_BYTES: ${BRONZE_BATCH_BYTES:-67108864}
+      BRONZE_BATCH_RECORDS: ${BRONZE_BATCH_RECORDS:-5000}
+      BID_OPENING_WATCH_PATH: /var/lib/procurement/watch/bid_opening.sqlite3
+      BID_OPENING_WATCH_MAX_DAYS: ${BID_OPENING_WATCH_MAX_DAYS:-31}
+      DAGSTER_BRONZE_START_DATE: ${DAGSTER_BRONZE_START_DATE:-2000-01-01}
+      APP_DATABASE_URL: ${CONTAINER_APP_DATABASE_URL:-postgresql+psycopg://${APP_POSTGRES_USER:-procurement}:${APP_POSTGRES_PASSWORD:-password}@app-postgres:5432/${APP_POSTGRES_DB:-procurement}}
+    tmpfs:
+      - /app/artifacts:uid=10001,gid=10001
+    volumes:
+      - dagster-state:/var/lib/procurement/dagster
+      - ./infra/dagster/dagster.yaml:/var/lib/procurement/dagster/dagster.yaml:ro
+      - ingestion-state:/var/lib/procurement
+      - watch-state:/var/lib/procurement/watch
+      - reporting-data:/var/lib/procurement/gold/reporting
+      - spark-ivy-cache:/home/procurement/.ivy2
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+      object-storage:
+        condition: service_started
+    healthcheck:
+      test: [CMD, dagster, api, grpc-health-check, --port, "4000"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  dagster-webserver:
+    <<: *dagster
+    command: [dagster-webserver, --host, 0.0.0.0, --port, "3000", --workspace, /opt/dagster/workspace.yaml]
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      dagster-code-location:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:3000/server_info', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  dagster-daemon:
+    <<: *dagster
+    command: [dagster-daemon, run, --workspace, /opt/dagster/workspace.yaml]
+    depends_on:
+      dagster-code-location:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, dagster-daemon, liveness-check]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ----------------------------------------------------------------------------
+  # 5. APACHE SPARK 4.0 STANDALONE CLUSTER (Optional: --profile spark)
+  #    Pre-baked with Iceberg 1.10 + S3A JARs (0s Maven download, offline-ready)
+  # ----------------------------------------------------------------------------
+  spark-master:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.spark
+    image: ${SPARK_IMAGE:-procurement-spark:4.0.0}
+    profiles: [spark]
+    restart: unless-stopped
+    logging: *default-logging
+    command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.master.Master, --host, 0.0.0.0, --port, "7077", --webui-port, "8080"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_LOCAL_DIRS: /var/tmp/spark-scratch
+    volumes:
+      - ./src:/app/src:ro
+    ports:
+      - "${SPARK_MASTER_BIND_ADDRESS:-127.0.0.1}:${SPARK_MASTER_PORT:-7077}:7077"
+      - "${SPARK_UI_BIND_ADDRESS:-127.0.0.1}:${SPARK_MASTER_UI_PORT:-8080}:8080"
+    depends_on:
+      object-storage:
+        condition: service_started
+
+  spark-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.spark
+    image: ${SPARK_IMAGE:-procurement-spark:4.0.0}
+    profiles: [spark]
+    restart: unless-stopped
+    logging: *default-logging
+    command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.worker.Worker, spark://spark-master:7077]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_LOCAL_DIRS: /var/tmp/spark-scratch
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-6}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-4g}
+    volumes:
+      - spark-scratch:/var/tmp/spark-scratch
+    depends_on:
+      spark-master:
+        condition: service_started
+
+  # ----------------------------------------------------------------------------
+  # 6. BI SERVING LAYER: TRINO + APACHE SUPERSET (Optional: --profile bi)
+  # ----------------------------------------------------------------------------
+  trino:
+    image: ${TRINO_IMAGE:-trinodb/trino:476}
+    profiles: [bi]
+    restart: unless-stopped
+    logging: *default-logging
+    entrypoint: ["/bin/bash", "/opt/trino/entrypoint.sh"]
+    volumes:
+      - ./infra/trino/entrypoint.sh:/opt/trino/entrypoint.sh:ro
+    environment:
+      ICEBERG_CATALOG_NAME: ${ICEBERG_CATALOG_NAME:-lake}
+      ICEBERG_CATALOG_URI: ${CONTAINER_ICEBERG_CATALOG_URI:-http://object-storage:8181}
+      ICEBERG_WAREHOUSE: ${ICEBERG_WAREHOUSE:-s3://warehouse}
+      OBJECT_STORAGE_ENDPOINT: ${CONTAINER_OBJECT_STORAGE_ENDPOINT:-http://object-storage:8333}
+      OBJECT_STORAGE_REGION: ${OBJECT_STORAGE_REGION:-us-east-1}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-procurement_admin}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-change_this_to_a_long_random_password}
+      TRINO_JVM_XMX: ${TRINO_JVM_XMX:-2G}
+      TRINO_QUERY_MAX_MEMORY: ${TRINO_QUERY_MAX_MEMORY:-1GB}
+      TRINO_QUERY_MAX_MEMORY_PER_NODE: ${TRINO_QUERY_MAX_MEMORY_PER_NODE:-768MB}
+    ports:
+      - "${TRINO_BIND_ADDRESS:-127.0.0.1}:${TRINO_PORT:-8085}:8080"
+    depends_on:
+      object-storage:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  superset-init:
+    image: ${PROCUREMENT_SUPERSET_IMAGE:-procurement-superset:4.1.2}
+    profiles: [bi]
+    restart: "no"
+    logging: *default-logging
+    command: ["python", "/app/bootstrap.py"]
+    environment: &superset-env
+      APP_POSTGRES_USER: ${APP_POSTGRES_USER:-procurement}
+      APP_POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:-password}
+      SUPERSET_POSTGRES_HOST: app-postgres
+      SUPERSET_POSTGRES_PORT: "5432"
+      SUPERSET_POSTGRES_USER: ${SUPERSET_POSTGRES_USER:-superset}
+      SUPERSET_POSTGRES_PASSWORD: ${SUPERSET_POSTGRES_PASSWORD:-superset}
+      SUPERSET_POSTGRES_DB: ${SUPERSET_POSTGRES_DB:-superset}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-procurement-lakehouse-dev-superset-secret-change-me}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@procurement.local}
+      SUPERSET_TRINO_URI: ${SUPERSET_TRINO_URI:-trino://superset@trino:8080/lake}
+      ICEBERG_CATALOG_NAME: ${ICEBERG_CATALOG_NAME:-lake}
+      GOLD_SPARK_NAMESPACE: ${GOLD_SPARK_NAMESPACE:-gold_spark}
+      GOLD_SPARK_CORE_NAMESPACE: ${GOLD_SPARK_CORE_NAMESPACE:-gold_spark_core}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+    volumes:
+      - superset-home:/app/superset_home
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+
+  superset:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.superset
+      args:
+        SUPERSET_IMAGE: ${SUPERSET_IMAGE:-apache/superset:4.1.2}
+    image: ${PROCUREMENT_SUPERSET_IMAGE:-procurement-superset:4.1.2}
+    profiles: [bi]
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *superset-env
+    volumes:
+      - superset-home:/app/superset_home
+    ports:
+      - "${SUPERSET_BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"
+    depends_on:
+      app-postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+      superset-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/health', timeout=5)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  object-storage-data:
+  app-postgres-data:
+  watch-state:
+  ingestion-state:
+  reporting-data:
+  dagster-state:
+  spark-scratch:
+  spark-ivy-cache:
+  superset-home:

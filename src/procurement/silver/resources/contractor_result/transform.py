@@ -24,6 +24,7 @@ from procurement.silver.common import (
     parse_vn_date,
     sha256_key,
 )
+from procurement.silver.common.dedup import with_retained_counts
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -34,30 +35,6 @@ from procurement.silver.resources.contractor_result.schema import RESULT_PAYLOAD
 
 CONTRACTOR_RESULT_TRANSFORM_VERSION = "spark_contractor_result_v1"
 _JSON_OPTS = {"primitivesAsString": "true"}
-
-_ROOT_FIELD_NAMES = (
-    "id",
-    "resultVersion",
-    "notifyNo",
-    "notifyVersion",
-    "bidId",
-    "bidNo",
-    "planNo",
-    "bidName",
-    "procuringEntityCode",
-    "procuringEntityName",
-    "investorCode",
-    "investorName",
-    "decisionNo",
-    "decisionDate",
-    "decisionAgency",
-    "bidPriceUnit",
-    "bidEstimatePriceUnit",
-    "publicDate",
-    "status",
-    "lotResultDTO",
-)
-
 
 @dataclass(frozen=True)
 class ContractorResultTransformOutput:
@@ -84,6 +61,8 @@ def _clean_currency(col):
 
 def transform_contractor_result(
     bronze_by_table: dict[str, DataFrame],
+    *,
+    include_selection_fields: bool = False,
 ) -> ContractorResultTransformOutput:
     """Pure Spark transformation for contractor_result_detail."""
     df = bronze_by_table["contractor_result_detail"]
@@ -131,6 +110,9 @@ def transform_contractor_result(
         result_ver.alias("result_version"),
         resolved_ver.alias("source_version"),
         notify_no.alias("notify_no"),
+        clean_text(_rfield("notifyId")).alias("notify_id"),
+        parse_boolean(_rfield("isInternet")).alias("is_internet"),
+        clean_text(_rfield("bidForm")).alias("bid_form"),
         clean_text(_rfield("notifyVersion")).alias("notify_version"),
         F.coalesce(notify_no, package_no).alias("business_number"),
         clean_text(_rfield("bidId")).alias("bid_id"),
@@ -539,6 +521,7 @@ def transform_contractor_result(
         "public_date",
         "status_raw",
         "dq_status",
+        *(["notify_id", "is_internet", "bid_form"] if include_selection_fields else []),
     )
 
     raw_day = staged.groupBy("source_date").agg(
@@ -571,5 +554,5 @@ def transform_contractor_result(
             SHARED_DQ_TABLE: dq_issues_df,
             SHARED_QUARANTINE_TABLE: quarantine_df,
         },
-        per_day_metrics=per_day_metrics,
+        per_day_metrics=with_retained_counts(per_day_metrics, (valid_deduped,), quarantine_df),
     )

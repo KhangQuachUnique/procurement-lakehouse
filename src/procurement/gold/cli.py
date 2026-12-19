@@ -97,6 +97,11 @@ def _build_gold_parser(
             action="store_true",
             help="Skip persisting Tier 1 core tables to Iceberg (only write 17 public mart tables).",
         )
+    parser.add_argument(
+        "--publish-manifest",
+        action="store_true",
+        help="Publish a pinned release for shadow readers. Supply separate shadow namespaces.",
+    )
     parser.add_argument("--json", action="store_true", dest="as_json")
     add_spark_runtime_args(parser)
     return parser
@@ -142,11 +147,14 @@ def main(argv: list[str] | None = None) -> int:
 
     cmd, rest = raw[0], raw[1:]
     if cmd == "run":
-        args = _build_gold_parser(
+        parser = _build_gold_parser(
             prog="gold run",
             description="Incremental Two-Tier Gold sync on Spark 4.0 + Iceberg WAP.",
             include_skip_core=False,
-        ).parse_args(rest)
+        )
+        args = parser.parse_args(rest)
+        if args.publish_manifest and (not args.namespace or not args.core_namespace):
+            parser.error("--publish-manifest requires explicit Core and Mart namespaces")
         cfg = settings_from_cli_args(args, namespace=args.silver_namespace)
         resolved = _resolve_namespaces_and_dates(args)
         summary = run_spark_gold_incremental(
@@ -157,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
             gold_namespace=resolved["gold_namespace"],
             core_namespace=resolved["core_namespace"],
             settings=cfg,
+            publish_manifest=args.publish_manifest,
         )
         if args.as_json:
             print(json.dumps(summary, indent=2))
@@ -165,11 +174,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if summary["status"] in {"PUBLISHED", "NO_OP"} else 1
 
     if cmd == "rebuild":
-        args = _build_gold_parser(
+        parser = _build_gold_parser(
             prog="gold rebuild",
             description="Full Two-Tier Gold rebuild on Spark 4.0 + Iceberg WAP.",
             include_skip_core=True,
-        ).parse_args(rest)
+        )
+        args = parser.parse_args(rest)
+        if args.publish_manifest and (
+            not args.namespace or not args.core_namespace or args.skip_core_persist
+        ):
+            parser.error("--publish-manifest requires explicit Core and Mart namespaces with Core persistence")
         cfg = settings_from_cli_args(args, namespace=args.silver_namespace)
         resolved = _resolve_namespaces_and_dates(args)
         summary = run_spark_gold_rebuild(
@@ -181,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             core_namespace=resolved["core_namespace"],
             persist_core=not args.skip_core_persist,
             settings=cfg,
+            publish_manifest=args.publish_manifest,
         )
         if args.as_json:
             print(json.dumps(summary, indent=2))

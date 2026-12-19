@@ -32,6 +32,11 @@ from procurement.orchestration.spark_lakehouse import (
 from procurement.spark.config import SparkSilverSettings
 
 
+def _asset_name(event):
+    assert event.asset_key is not None
+    return event.asset_key.to_user_string()
+
+
 def _fake_settings(**_kwargs) -> SparkSilverSettings:
     return SparkSilverSettings(
         app_database_url="postgresql+psycopg://u:p@127.0.0.1:5432/db",
@@ -52,7 +57,9 @@ def test_definitions_asset_graph_counts_and_two_tier_lineage():
         "gold_spark_core": 10,
         "gold_spark": 17,
     }
+    assert defs.jobs is not None
     assert {j.name for j in defs.jobs} == {
+        "gold_v4_shadow_job",
         "lakehouse_daily_e2e_job",
         "bronze_backfill_job",
         "lakehouse_transform_job",
@@ -145,11 +152,11 @@ def test_silver_resource_multi_asset_emits_results_metrics(monkeypatch):
     assert result.success
 
     mat_events = result.get_asset_materialization_events()
-    assert {e.asset_key.to_user_string() for e in mat_events} == {
+    assert {_asset_name(e) for e in mat_events} == {
         "silver_project_revision",
         "silver_project_location",
     }
-    meta = mat_events[0].event_specific_data.materialization.metadata
+    meta = mat_events[0].step_materialization_data.materialization.metadata
     assert meta["status"].value == "PUBLISHED"
     assert meta["raw_input_rows"].value == 150
     assert meta["valid_rows"].value == 148
@@ -175,8 +182,8 @@ def test_silver_dq_summary_multi_asset_reads_receipt_stats(monkeypatch):
     result = materialize([spark_silver_dq_summary])
     assert result.success
     mat_events = result.get_asset_materialization_events()
-    assert {e.asset_key.to_user_string() for e in mat_events} == set(SILVER_DQ_TABLES)
-    meta = mat_events[0].event_specific_data.materialization.metadata
+    assert {_asset_name(e) for e in mat_events} == set(SILVER_DQ_TABLES)
+    meta = mat_events[0].step_materialization_data.materialization.metadata
     assert meta["total_warn_rows"].value == 42
     assert meta["total_quarantined_rows"].value == 3
 
@@ -202,13 +209,21 @@ def test_gold_two_tier_reconciliation_gate_accepts_published_and_noop(monkeypatc
     result = materialize([spark_gold_two_tier])
     assert result.success
 
-    mat_events = result.get_asset_materialization_events()
-    assert len(mat_events) == 10 + 17
-    award_event = next(
-        e for e in mat_events if e.asset_key.to_user_string() == "gold_fact_award_daily"
+    if status == "NO_OP":
+        assert not result.get_asset_materialization_events()
+        events = result.get_asset_observation_events()
+    else:
+        assert not result.get_asset_observation_events()
+        events = result.get_asset_materialization_events()
+    assert len(events) == 10 + 17
+    award_event = next(e for e in events if _asset_name(e) == "gold_fact_award_daily")
+    meta = (
+        award_event.asset_observation_data.asset_observation.metadata
+        if status == "NO_OP"
+        else award_event.step_materialization_data.materialization.metadata
     )
-    assert award_event.event_specific_data.materialization.metadata["row_count"].value == 538122
-    assert award_event.event_specific_data.materialization.metadata["status"].value == status
+    assert meta["row_count"].value == 538122
+    assert meta["status"].value == status
 
     checks = result.get_asset_check_evaluations()
     assert len(checks) == 1
@@ -292,17 +307,22 @@ def test_lakehouse_daily_e2e_job_chains_bronze_silver_gold(monkeypatch):
     assert mock_service.materialize_day.call_count == 6
 
     mat_keys = {
-        e.asset_key.to_user_string()
+        _asset_name(e)
         for e in result.all_events
         if e.is_step_materialization
     }
-    assert len(mat_keys) == 54
+    assert len(mat_keys) == 33
+    observed_keys = {
+        _asset_name(event)
+        for event in result.get_asset_observation_events()
+    }
+    assert observed_keys == {
+        *SILVER_DQ_TABLES,
+        *(table for _, _, tables in SILVER_RESOURCE_SPECS for table in tables),
+    }
+    assert mat_keys.isdisjoint(observed_keys)
 
-    check_evals = [
-        e.event_specific_data
-        for e in result.all_events
-        if e.event_type_value == "ASSET_CHECK_EVALUATION"
-    ]
+    check_evals = result.get_asset_check_evaluations()
     assert len(check_evals) == 1
     assert check_evals[0].check_name == "reconciliation_gate"
     assert check_evals[0].passed is True
@@ -381,6 +401,7 @@ def test_e2e_silver_force_scopes_start_date_and_gold_uses_event_start(monkeypatc
     assert silver_calls[1]["end_date"] == date(2026, 12, 9)
     assert silver_calls[1]["force"] is True
 
+
     gold_calls: list[dict] = []
 
     def _capture_gold(**kwargs):
@@ -431,8 +452,107 @@ def test_e2e_silver_force_scopes_start_date_and_gold_uses_event_start(monkeypatc
         }
     )
     assert e2e_result.success
+    assert not any(
+        _asset_name(e).startswith("gold_")
+        for e in e2e_result.get_asset_materialization_events()
+    )
+    assert len([
+        e for e in e2e_result.get_asset_observation_events()
+        if _asset_name(e).startswith("gold_")
+    ]) == len(GOLD_CORE_TABLE_DEPS) + len(GOLD_MART_TABLE_DEPS)
     assert silver_calls[2]["start_date"] == date(2026, 12, 9)
     assert silver_calls[2]["end_date"] == date(2026, 12, 9)
     assert silver_calls[2]["force"] is True
     assert gold_calls[0]["event_start"] == date(2020, 1, 1)
     assert gold_calls[0]["event_end"] == date(2026, 12, 9)
+
+
+def test_silver_empty_no_op_emits_observation_without_materialization(monkeypatch):
+    monkeypatch.setattr(
+        SparkSilverSettings, "from_environment", classmethod(lambda cls, **kw: _fake_settings())
+    )
+    monkeypatch.setattr(
+        "procurement.silver.runner.run_spark_silver_all",
+        lambda **kw: {
+            "status": "NO_OP",
+            "namespace": "silver_spark",
+            "results": [{"resource": "project", "status": "NO_OP", "empty_bronze_dates": ["2026-10-01"]}],
+        },
+    )
+    project_asset = next(a for a in SILVER_RESOURCE_ASSETS if a.op.name == "spark_silver_project")
+    result = materialize([project_asset])
+    assert result.success
+    assert not result.get_asset_materialization_events()
+    observations = result.get_asset_observation_events()
+    assert len(observations) == 2
+    assert observations[0].asset_observation_data.asset_observation.metadata["empty_days_preserved"].value == 1
+
+
+@pytest.mark.parametrize("status", ["FAILED", "RUNNING", "UNKNOWN"])
+def test_gold_failure_never_materializes_tables(monkeypatch, status):
+    from procurement.orchestration.spark_lakehouse import e2e_gold_sync_op, spark_gold_op
+
+    monkeypatch.setattr(
+        SparkSilverSettings, "from_environment", classmethod(lambda cls, **kw: _fake_settings())
+    )
+    monkeypatch.setattr(
+        "procurement.gold.runner.run_spark_gold_incremental",
+        lambda **kw: {"status": status, "wall_s": 0.1},
+    )
+    result = materialize([spark_gold_two_tier], raise_on_error=False)
+    assert not result.success
+    assert not result.get_asset_materialization_events()
+    with build_op_context() as ctx, pytest.raises(RuntimeError, match=status):
+        spark_gold_op(ctx, SparkGoldConfig())
+    with build_op_context() as ctx:
+        with pytest.raises(RuntimeError, match=status):
+            e2e_gold_sync_op(
+                ctx,
+                {
+                    "target_date": "2025-12-31", "silver_namespace": "silver_spark",
+                    "gold_namespace": "shadow_gold", "core_namespace": "shadow_core",
+                    "k3s": False, "driver_memory": "2g",
+                },
+            )
+        assert not ctx.get_events()
+
+
+@pytest.mark.parametrize(
+    ("status", "resources", "expected_error"),
+    [
+        ("RUNNING", [], "RUNNING"),
+        ("PUBLISHED", [{"resource": "khlcnt", "status": "FAILED"}], "khlcnt"),
+    ],
+)
+def test_daily_schedule_is_stopped_and_silver_failure_blocks_gold(monkeypatch, status, resources, expected_error):
+    from dagster import DefaultScheduleStatus
+
+    from procurement.orchestration.spark_lakehouse import (
+        lakehouse_transform_job,
+        spark_lakehouse_daily_schedule,
+    )
+
+    schedule = spark_lakehouse_daily_schedule
+    assert schedule.default_status == DefaultScheduleStatus.STOPPED
+    assert schedule.execution_timezone == "Asia/Ho_Chi_Minh"
+    assert schedule.cron_schedule == "30 8 * * *"
+    monkeypatch.setattr(
+        SparkSilverSettings, "from_environment", classmethod(lambda cls, **kw: _fake_settings())
+    )
+    monkeypatch.setattr(
+        "procurement.silver.runner.run_spark_silver_all",
+        lambda **kw: {
+            "status": status,
+            "namespace": "silver_spark",
+            "mode": "incremental",
+            "wall_s": 0.1,
+            "results": resources,
+        },
+    )
+    gold = Mock()
+    monkeypatch.setattr("procurement.gold.runner.run_spark_gold_incremental", gold)
+    result = lakehouse_transform_job.execute_in_process(raise_on_error=False)
+    assert not result.success
+    failure = result.failure_data_for_node("spark_silver_run")
+    assert failure and expected_error in str(failure.error)
+    gold.assert_not_called()

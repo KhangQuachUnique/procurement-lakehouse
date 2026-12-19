@@ -14,12 +14,15 @@ import os
 import re
 import uuid
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
+
+if TYPE_CHECKING:
+    from procurement.gold.control.releases import GoldRelease
 
 SUPPORTED_DURATION_METRICS: tuple[str, ...] = (
     "plan_to_notice_days",
@@ -89,6 +92,17 @@ class SupersetBundleConfig:
     gold_namespace: str = "gold_spark"
     dashboard_title: str = "Phân tích thị trường mua sắm công Việt Nam"
     dashboard_slug: str = "procurement-vietnam-market"
+    release: GoldRelease | None = None
+
+    def relation(self, table: str) -> str:
+        if self.release is not None:
+            return self.release.trino_relation(self.catalog, self.gold_namespace, table)
+        return f'"{self.catalog}"."{self.gold_namespace}"."{table}"'
+
+    def asset_key(self, key: str) -> str:
+        if self.release is not None:
+            return f"{self.catalog}/{self.gold_namespace}/{self.release.run_id}/{key}"
+        return key
 
 
 def _uid(kind: str, key: str) -> str:
@@ -97,10 +111,6 @@ def _uid(kind: str, key: str) -> str:
 
 def _safe_filename(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_") or "item"
-
-
-def _qt(catalog: str, schema: str, table: str) -> str:
-    return f'"{catalog}"."{schema}"."{table}"'
 
 
 def _jinja_in_clause(filter_name: str, column_expr: str) -> str:
@@ -170,7 +180,7 @@ def _dataset_doc(
     database_uuid: str,
 ) -> dict[str, Any]:
     return {
-        "table_name": name,
+        "table_name": f"{name}__{config.release.run_id}" if config.release else name,
         "main_dttm_col": main_dttm_col,
         "description": description,
         "default_endpoint": None,
@@ -185,7 +195,7 @@ def _dataset_doc(
         "extra": None,
         "normalize_columns": False,
         "always_filter_main_dttm": False,
-        "uuid": _uid("dataset", name),
+        "uuid": _uid("dataset", config.asset_key(name)),
         "metrics": metrics,
         "columns": columns,
         "version": "1.0.0",
@@ -197,7 +207,6 @@ def _build_filter_dim_datasets(
     config: SupersetBundleConfig,
     database_uuid: str,
 ) -> dict[str, dict[str, Any]]:
-    cat, ns = config.catalog, config.gold_namespace
     fact_tables = (
         "fact_demand_daily",
         "fact_award_daily",
@@ -209,7 +218,7 @@ def _build_filter_dim_datasets(
         "fact_bidding_competition_daily",
     )
     obs_union = "\n    UNION\n    ".join(
-        f"SELECT report_date FROM {_qt(cat, ns, t)}" for t in fact_tables
+        f"SELECT report_date FROM {config.relation(t)}" for t in fact_tables
     )
     date_sql = f"""
 SELECT
@@ -218,7 +227,7 @@ SELECT
     d.year_month,
     d.year,
     d.year_quarter
-FROM {_qt(cat, ns, "dim_date")} d
+FROM {config.relation("dim_date")} d
 INNER JOIN (
     {obs_union}
 ) obs ON d.date_key = obs.report_date
@@ -229,7 +238,7 @@ SELECT
     sector_code,
     sector_name,
     sector_group
-FROM {_qt(cat, ns, "dim_sector")}
+FROM {config.relation("dim_sector")}
 """
     geo_sql = f"""
 SELECT
@@ -239,11 +248,11 @@ SELECT
     COALESCE(NULLIF(TRIM(province_name), ''), geography_key)
       || CASE WHEN NULLIF(TRIM(geography_version), '') IS NOT NULL THEN ' · ' || TRIM(geography_version) ELSE '' END
       || CASE WHEN NULLIF(TRIM(province_code), '') IS NOT NULL THEN ' · ' || TRIM(province_code) ELSE '' END AS province_display
-FROM {_qt(cat, ns, "dim_geography")}
+FROM {config.relation("dim_geography")}
 """
     method_sql = f"""
 SELECT DISTINCT method_category
-FROM {_qt(cat, ns, "dim_procurement_method")}
+FROM {config.relation("dim_procurement_method")}
 WHERE method_category IS NOT NULL
 """
     metric_case = "\n        ".join(
@@ -259,7 +268,7 @@ SELECT
     END AS metric_label,
     duration_unit,
     CASE WHEN duration_unit = 'hours' THEN 'giờ' ELSE 'ngày' END AS unit_vn
-FROM {_qt(cat, ns, "dim_duration_metric")}
+FROM {config.relation("dim_duration_metric")}
 WHERE metric_key IN ({metric_keys_in})
 """
 
@@ -342,7 +351,6 @@ def _build_overview_and_demand_datasets(
     config: SupersetBundleConfig,
     database_uuid: str,
 ) -> dict[str, dict[str, Any]]:
-    cat, ns = config.catalog, config.gold_namespace
 
     demand_sql = f"""
 SELECT
@@ -364,12 +372,12 @@ SELECT
          THEN CAST(f.planned_amount_sum AS DOUBLE) / 1000000000.0
          ELSE 0.0 END AS vnd_planned_amount_bn,
     CASE WHEN vb.band_label = 'Từ 100 tỷ VND trở lên' THEN 1 ELSE 0 END AS is_band_ge_100b
-FROM {_qt(cat, ns, "fact_demand_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-LEFT JOIN {_qt(cat, ns, "dim_value_band")} vb ON f.value_band_key = vb.band_key
-LEFT JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key
+FROM {config.relation("fact_demand_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+LEFT JOIN {config.relation("dim_value_band")} vb ON f.value_band_key = vb.band_key
+LEFT JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key
 """
 
     award_sql = f"""
@@ -397,12 +405,12 @@ SELECT
               AND g.geography_key IN ('GEO_UNKNOWN', 'GEO_MULTI_UNALLOCATED')
          THEN CAST(f.award_amount_sum AS DOUBLE) / 1000000000.0
          ELSE 0.0 END AS missing_geo_award_bn
-FROM {_qt(cat, ns, "fact_award_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-LEFT JOIN {_qt(cat, ns, "dim_procurement_method")} m ON f.method_key = m.method_key
-LEFT JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key
+FROM {config.relation("fact_award_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+LEFT JOIN {config.relation("dim_procurement_method")} m ON f.method_key = m.method_key
+LEFT JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key
 """
 
     overview_sql = f"""
@@ -414,11 +422,11 @@ SELECT
     g.province_name,
     CAST(f.planned_amount_sum AS DOUBLE) / 1000000000.0 AS planned_bn,
     0.0 AS award_bn
-FROM {_qt(cat, ns, "fact_demand_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-INNER JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
+FROM {config.relation("fact_demand_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+INNER JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
 WHERE f.eligible_amount_count > 0
 UNION ALL
 SELECT
@@ -429,11 +437,11 @@ SELECT
     g.province_name,
     0.0 AS planned_bn,
     CAST(f.award_amount_sum AS DOUBLE) / 1000000000.0 AS award_bn
-FROM {_qt(cat, ns, "fact_award_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-INNER JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
+FROM {config.relation("fact_award_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+INNER JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
 WHERE f.eligible_amount_count > 0
 """
 
@@ -581,7 +589,6 @@ def _build_competition_and_savings_datasets(
     config: SupersetBundleConfig,
     database_uuid: str,
 ) -> dict[str, dict[str, Any]]:
-    cat, ns = config.catalog, config.gold_namespace
 
     comp_sql = f"""
 SELECT
@@ -603,12 +610,12 @@ SELECT
     f.multi_bidder_count,
     f.tech_passed_count,
     f.tech_failed_count
-FROM {_qt(cat, ns, "fact_bidding_competition_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-LEFT JOIN {_qt(cat, ns, "dim_procurement_method")} m ON f.method_key = m.method_key
-LEFT JOIN {_qt(cat, ns, "dim_value_band")} vb ON f.value_band_key = vb.band_key
+FROM {config.relation("fact_bidding_competition_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+LEFT JOIN {config.relation("dim_procurement_method")} m ON f.method_key = m.method_key
+LEFT JOIN {config.relation("dim_value_band")} vb ON f.value_band_key = vb.band_key
 """
 
     comp_insight_sql = f"""
@@ -617,11 +624,11 @@ WITH filtered AS (
         s.sector_name,
         f.opening_count,
         f.single_bidder_count
-    FROM {_qt(cat, ns, "fact_bidding_competition_daily")} f
-    LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-    LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-    LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-    LEFT JOIN {_qt(cat, ns, "dim_procurement_method")} m ON f.method_key = m.method_key
+    FROM {config.relation("fact_bidding_competition_daily")} f
+    LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+    LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+    LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+    LEFT JOIN {config.relation("dim_procurement_method")} m ON f.method_key = m.method_key
     WHERE 1=1
       {_jinja_in_clause("year_month", "d.year_month")}
       {_jinja_in_clause("sector_name", "s.sector_name")}
@@ -667,13 +674,13 @@ SELECT
     CAST(f.descriptive_baseline_sum AS DOUBLE) / 1000000000.0 AS descriptive_baseline_bn,
     CAST(f.descriptive_award_sum AS DOUBLE) / 1000000000.0 AS descriptive_award_bn,
     CAST(f.descriptive_difference_sum AS DOUBLE) / 1000000000.0 AS descriptive_difference_bn
-FROM {_qt(cat, ns, "fact_savings_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-LEFT JOIN {_qt(cat, ns, "dim_procurement_method")} m ON f.method_key = m.method_key
-LEFT JOIN {_qt(cat, ns, "dim_value_band")} vb ON f.value_band_key = vb.band_key
-LEFT JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key
+FROM {config.relation("fact_savings_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+LEFT JOIN {config.relation("dim_procurement_method")} m ON f.method_key = m.method_key
+LEFT JOIN {config.relation("dim_value_band")} vb ON f.value_band_key = vb.band_key
+LEFT JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key
 """
 
     comp_insight_expr = (
@@ -817,7 +824,6 @@ def _build_duration_supplier_and_quality_datasets(
     config: SupersetBundleConfig,
     database_uuid: str,
 ) -> dict[str, dict[str, Any]]:
-    cat, ns = config.catalog, config.gold_namespace
 
     metric_case = "\n        ".join(
         f"WHEN dm.metric_key = '{k}' THEN '{v}'" for k, v in DURATION_METRIC_LABELS.items()
@@ -841,11 +847,11 @@ SELECT
     f.excluded_sample_count,
     CAST(f.duration_sum AS DOUBLE) AS duration_sum,
     f.sample_count
-FROM {_qt(cat, ns, "fact_duration_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_procurement_method")} m ON f.method_key = m.method_key
-INNER JOIN {_qt(cat, ns, "dim_duration_metric")} dm
+FROM {config.relation("fact_duration_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_procurement_method")} m ON f.method_key = m.method_key
+INNER JOIN {config.relation("dim_duration_metric")} dm
     ON f.metric_key = dm.metric_key AND dm.metric_key IN ({metric_keys_in})
 """
 
@@ -888,12 +894,12 @@ SELECT
               AND f.recipient_allocation_state <> 'single_recipient'
          THEN CAST(f.award_amount_sum AS DOUBLE) / 1000000000.0
          ELSE 0.0 END AS vnd_unallocated_bn
-FROM {_qt(cat, ns, "fact_supplier_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-LEFT JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key
-LEFT JOIN {_qt(cat, ns, "dim_party")} p ON f.party_key = p.party_key
+FROM {config.relation("fact_supplier_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+LEFT JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key
+LEFT JOIN {config.relation("dim_party")} p ON f.party_key = p.party_key
 """
 
     supplier_cte = f"""
@@ -905,12 +911,12 @@ WITH filtered AS (
         f.recipient_allocation_state,
         f.eligible_amount_count,
         CAST(f.award_amount_sum AS DOUBLE) / 1000000000.0 AS amount_bn
-    FROM {_qt(cat, ns, "fact_supplier_daily")} f
-    LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-    LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
-    LEFT JOIN {_qt(cat, ns, "dim_geography")} g ON f.geography_key = g.geography_key
-    INNER JOIN {_qt(cat, ns, "dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
-    LEFT JOIN {_qt(cat, ns, "dim_party")} p ON f.party_key = p.party_key
+    FROM {config.relation("fact_supplier_daily")} f
+    LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+    LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
+    LEFT JOIN {config.relation("dim_geography")} g ON f.geography_key = g.geography_key
+    INNER JOIN {config.relation("dim_currency")} c ON f.currency_key = c.currency_key AND c.currency_code = 'VND'
+    LEFT JOIN {config.relation("dim_party")} p ON f.party_key = p.party_key
     WHERE f.eligible_amount_count > 0
       {_jinja_in_clause("year_month", "d.year_month")}
       {_jinja_in_clause("sector_name", "s.sector_name")}
@@ -996,9 +1002,9 @@ GROUP BY sector_name
     '{label}' AS stream_label,
     {order} AS stream_order,
     CAST(1 AS BIGINT) AS record_count
-FROM {_qt(cat, ns, table)} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key"""
+FROM {config.relation(table)} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key"""
         for table, label, order in streams
     )
 
@@ -1012,9 +1018,9 @@ SELECT
     f.effective_award_scope_count AS award_effective_cnt,
     CAST(0 AS BIGINT) AS savings_desc_cnt,
     CAST(0 AS BIGINT) AS savings_scope_cnt
-FROM {_qt(cat, ns, "fact_award_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
+FROM {config.relation("fact_award_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
 UNION ALL
 SELECT
     f.report_date,
@@ -1025,9 +1031,9 @@ SELECT
     CAST(0 AS BIGINT) AS award_effective_cnt,
     f.descriptive_sample_count AS savings_desc_cnt,
     f.scope_count AS savings_scope_cnt
-FROM {_qt(cat, ns, "fact_savings_daily")} f
-LEFT JOIN {_qt(cat, ns, "dim_date")} d ON f.report_date = d.date_key
-LEFT JOIN {_qt(cat, ns, "dim_sector")} s ON f.sector_key = s.sector_key
+FROM {config.relation("fact_savings_daily")} f
+LEFT JOIN {config.relation("dim_date")} d ON f.report_date = d.date_key
+LEFT JOIN {config.relation("dim_sector")} s ON f.sector_key = s.sector_key
 """
 
     duration_guard = "COUNT(DISTINCT metric_key) = 1"
@@ -1752,13 +1758,13 @@ def _grid_nodes(
     return row_ids, nodes
 
 
-def _build_native_filters() -> list[dict[str, Any]]:
+def _build_native_filters(config: SupersetBundleConfig) -> list[dict[str, Any]]:
     return [
         {
             "id": "NATIVE_FILTER-month",
             "name": "Tháng",
             "filterType": "filter_select",
-            "targets": [{"datasetUuid": _uid("dataset", "bi_dim_date"), "column": {"name": "year_month"}}],
+            "targets": [{"datasetUuid": _uid("dataset", config.asset_key("bi_dim_date")), "column": {"name": "year_month"}}],
             "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
             "cascadeParentIds": [],
             "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
@@ -1777,7 +1783,7 @@ def _build_native_filters() -> list[dict[str, Any]]:
             "id": "NATIVE_FILTER-sector",
             "name": "Lĩnh vực",
             "filterType": "filter_select",
-            "targets": [{"datasetUuid": _uid("dataset", "bi_dim_sector"), "column": {"name": "sector_name"}}],
+            "targets": [{"datasetUuid": _uid("dataset", config.asset_key("bi_dim_sector")), "column": {"name": "sector_name"}}],
             "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
             "cascadeParentIds": [],
             "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
@@ -1796,7 +1802,7 @@ def _build_native_filters() -> list[dict[str, Any]]:
             "id": "NATIVE_FILTER-geography",
             "name": "Địa phương theo nguồn",
             "filterType": "filter_select",
-            "targets": [{"datasetUuid": _uid("dataset", "bi_dim_geography"), "column": {"name": "province_name"}}],
+            "targets": [{"datasetUuid": _uid("dataset", config.asset_key("bi_dim_geography")), "column": {"name": "province_name"}}],
             "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
             "cascadeParentIds": [],
             "scope": {
@@ -1818,7 +1824,7 @@ def _build_native_filters() -> list[dict[str, Any]]:
             "id": "NATIVE_FILTER-method",
             "name": "Phương thức",
             "filterType": "filter_select",
-            "targets": [{"datasetUuid": _uid("dataset", "bi_dim_method"), "column": {"name": "method_category"}}],
+            "targets": [{"datasetUuid": _uid("dataset", config.asset_key("bi_dim_method")), "column": {"name": "method_category"}}],
             "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
             "cascadeParentIds": [],
             "scope": {
@@ -1840,7 +1846,7 @@ def _build_native_filters() -> list[dict[str, Any]]:
             "id": "NATIVE_FILTER-duration-metric",
             "name": "Chỉ số thời gian (chọn một)",
             "filterType": "filter_select",
-            "targets": [{"datasetUuid": _uid("dataset", "bi_dim_duration_metric"), "column": {"name": "metric_label"}}],
+            "targets": [{"datasetUuid": _uid("dataset", config.asset_key("bi_dim_duration_metric")), "column": {"name": "metric_label"}}],
             "defaultDataMask": {
                 "extraFormData": {
                     "filters": [
@@ -1927,6 +1933,10 @@ def _build_dashboard_spec(
         ),
     ]
 
+    return _dashboard_layout(config,charts,tabs_layout,_build_native_filters(config))
+
+
+def _dashboard_layout(config,charts,tabs_layout,filters):
     tab_ids: list[str] = []
     position: dict[str, Any] = {
         "DASHBOARD_VERSION_KEY": "v2",
@@ -1966,7 +1976,7 @@ def _build_dashboard_spec(
         "label_colors": LABEL_COLORS,
         "shared_label_colors": LABEL_COLORS,
         "cross_filters_enabled": True,
-        "native_filter_configuration": _build_native_filters(),
+        "native_filter_configuration": filters,
         "default_filters": json.dumps({}),
         "chart_configuration": {},
     }
@@ -1993,6 +2003,17 @@ def _dump_yaml(payload: dict[str, Any]) -> str:
 def build_bundle_files(config: SupersetBundleConfig | None = None) -> dict[str, str]:
     """Generate the complete Superset V1 dashboard import file mapping."""
     cfg = config or SupersetBundleConfig()
+    if cfg.release is not None:
+        cfg = replace(
+            cfg,
+            database_name=f"{cfg.database_name} ({cfg.catalog}.{cfg.gold_namespace})",
+            dashboard_title=f"{cfg.dashboard_title} · {cfg.release.run_id}",
+            dashboard_slug=f"{cfg.dashboard_slug}-{cfg.release.run_id}",
+        )
+    return _assemble_files(cfg, _build_virtual_datasets, _build_all_charts, _build_dashboard_spec)
+
+
+def _assemble_files(cfg,make_datasets,make_charts,make_dashboard):
     db_uuid = _uid("database", cfg.database_name)
     db_dir = _safe_filename(cfg.database_name)
 
@@ -2027,16 +2048,22 @@ def build_bundle_files(config: SupersetBundleConfig | None = None) -> dict[str, 
         ),
     }
 
-    datasets = _build_virtual_datasets(cfg, db_uuid)
+    datasets = make_datasets(cfg, db_uuid)
     for ds_name, ds_doc in datasets.items():
         files[f"datasets/{db_dir}/{_safe_filename(ds_name)}.yaml"] = _dump_yaml(ds_doc)
 
-    charts = _build_all_charts()
+    charts = make_charts()
+    if cfg.release is not None:
+        dataset_uuids = {_uid("dataset", name): doc["uuid"] for name, doc in datasets.items()}
+        for ch_key, ch_doc in charts.items():
+            ch_doc["uuid"] = _uid("chart", cfg.asset_key(ch_key))
+            ch_doc["dataset_uuid"] = dataset_uuids[ch_doc["dataset_uuid"]]
+
     for ch_key, ch_doc in charts.items():
         clean_chart = {k: v for k, v in ch_doc.items() if k != "_key"}
         files[f"charts/{_safe_filename(ch_key)}.yaml"] = _dump_yaml(clean_chart)
 
-    dashboard = _build_dashboard_spec(cfg, charts)
+    dashboard = make_dashboard(cfg, charts)
     files[f"dashboards/{_safe_filename(cfg.dashboard_slug)}.yaml"] = _dump_yaml(dashboard)
     return files
 
@@ -2051,10 +2078,13 @@ def export_bundle_zip(
     every archive member, so all files are written under ``<dashboard_slug>/``.
     """
     cfg = config or SupersetBundleConfig()
+    return _write_bundle(output_path, build_bundle_files(cfg))
+
+
+def _write_bundle(output_path: str | Path, files: dict[str,str]) -> Path:
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    files = build_bundle_files(cfg)
-    root_dir = _safe_filename(cfg.dashboard_slug)
+    root_dir = next(Path(name).stem for name in files if name.startswith("dashboards/"))
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for rel_path, content in sorted(files.items()):
             info = zipfile.ZipInfo(f"{root_dir}/{rel_path}", date_time=(2026, 1, 1, 0, 0, 0))
@@ -2092,6 +2122,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default="Trino Lakehouse",
         help="Display name for the Trino database connection in Superset.",
     )
+    parser.add_argument(
+        "--pin-active-release",
+        action="store_true",
+        help="Read the active Gold manifest from APP_DATABASE_URL and export a release-specific ZIP.",
+    )
     return parser
 
 
@@ -2103,10 +2138,24 @@ def main(argv: list[str] | None = None) -> int:
         catalog=args.catalog,
         gold_namespace=args.gold_namespace,
     )
-    files = build_bundle_files(cfg)
+    if args.pin_active_release:
+        from procurement.gold.control.releases import GoldReleaseStore
+        from procurement.infrastructure.database import create_application_engine
+
+        engine = create_application_engine()
+        try:
+            release = GoldReleaseStore(engine).active(cfg.gold_namespace)
+            if release is None:
+                raise SystemExit(f"No active Gold release for {cfg.gold_namespace}")
+            cfg = replace(cfg, release=release)
+        finally:
+            engine.dispose()
+
     out = export_bundle_zip(args.output, cfg)
-    n_datasets = sum(1 for k in files if k.startswith("datasets/"))
-    n_charts = sum(1 for k in files if k.startswith("charts/"))
+    with zipfile.ZipFile(out) as bundle:
+        names = [name.partition("/")[2] for name in bundle.namelist()]
+    n_datasets = sum(1 for name in names if name.startswith("datasets/"))
+    n_charts = sum(1 for name in names if name.startswith("charts/"))
     print(f"Generated {out} ({n_datasets} datasets, {n_charts} charts, 6 tabs)")
     return 0
 

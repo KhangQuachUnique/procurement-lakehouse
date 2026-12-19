@@ -9,6 +9,8 @@ from typing import Any
 
 from sqlalchemy import Engine, text
 
+SKIPPED_EMPTY = "SKIPPED_EMPTY"
+
 
 @dataclass(frozen=True)
 class SilverReceipt:
@@ -61,6 +63,22 @@ class ReceiptStore:
         start_date: date,
         end_date: date,
     ) -> dict[date, SilverReceipt]:
+        return self._list_receipts(namespace, resource, start_date, end_date, include_skipped=False)
+
+    def list_processed(
+        self, namespace: str, resource: str, start_date: date, end_date: date
+    ) -> dict[date, SilverReceipt]:
+        return self._list_receipts(namespace, resource, start_date, end_date, include_skipped=True)
+
+    def _list_receipts(
+        self,
+        namespace: str,
+        resource: str,
+        start_date: date,
+        end_date: date,
+        *,
+        include_skipped: bool,
+    ) -> dict[date, SilverReceipt]:
         query = text(
             """
             SELECT source_date, input_commit_id, transform_version, batch_id, status,
@@ -69,7 +87,7 @@ class ReceiptStore:
             WHERE namespace = :ns
               AND resource = :resource
               AND source_date BETWEEN :start_date AND :end_date
-              AND status = 'PUBLISHED'
+              AND (status = 'PUBLISHED' OR (:include_skipped AND status = :skipped_status))
             """
         )
         with self._engine.connect() as conn:
@@ -80,6 +98,8 @@ class ReceiptStore:
                     "resource": resource,
                     "start_date": start_date,
                     "end_date": end_date,
+                    "include_skipped": include_skipped,
+                    "skipped_status": SKIPPED_EMPTY,
                 },
             ).fetchall()
 

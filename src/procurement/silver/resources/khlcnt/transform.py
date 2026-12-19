@@ -26,6 +26,7 @@ from procurement.silver.common import (
     parse_vn_date,
     sha256_key,
 )
+from procurement.silver.common.dedup import with_retained_counts
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -524,5 +525,5 @@ def transform_khlcnt(bronze_by_table: dict[str, DataFrame]) -> KhlcntTransformOu
             SHARED_DQ_TABLE: dq_issues_df,
             SHARED_QUARANTINE_TABLE: quarantine_df,
         },
-        per_day_metrics=combined_metrics,
+        per_day_metrics=with_retained_counts(combined_metrics, (plan_rev, pkg_rev), quarantine_df),
     )

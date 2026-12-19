@@ -16,6 +16,7 @@ from procurement.bronze.dlt_writer import (
     DltBronzeWriter,
     create_bronze_destination,
 )
+from procurement.bronze.paths import dataset_prefix, physical_dataset
 from procurement.bronze.verification import calculate_file_sha256
 from procurement.bronze.writer import BufferedBronzeWriter
 from procurement.common.dates import api_day_window
@@ -174,7 +175,7 @@ class IngestionService:
             pipeline = dlt.pipeline(
                 pipeline_name=pipeline_name,
                 destination=destination,
-                dataset_name=spec.dataset_name,
+                dataset_name=physical_dataset(spec.dataset_name),
                 **dlt_pipeline_opts,
             )
 
@@ -188,7 +189,7 @@ class IngestionService:
             record_counts = Counter()
             issue_counts = Counter()
             contract_codes = set()
-            written_tables: set[str] = set()
+            written_tables: Counter[str] = Counter()
             strict_pages = (
                 iter_search_pages(
                     spec.fetch_page,
@@ -292,7 +293,7 @@ class IngestionService:
                         f"Extraction failed on page {page_num} with {len(errors)} error(s)"
                     )
 
-                written_tables.update(table_batches)
+                written_tables.update({name: len(rows) for name, rows in table_batches.items()})
                 buffered_writer.write_page(table_batches)
                 page_records = sum(len(records) for records in table_batches.values())
                 total_records += page_records
@@ -328,7 +329,7 @@ class IngestionService:
                 key
                 for table_name in sorted(written_tables)
                 for key in self.fs.glob(
-                    f"{clean_bucket}/bronze/{spec.dataset_name}/{table_name}/"
+                    f"{dataset_prefix(clean_bucket, spec.dataset_name)}/{table_name}/"
                     f"source_date={request.source_date.isoformat()}/run_id={run_id_str}/*.parquet"
                 )
             )
@@ -342,9 +343,7 @@ class IngestionService:
                     .removeprefix(f"{self.bucket}/")
                     .lstrip("/")
                 )
-                # Table name is typically: bronze/{dataset}/{table}/source_date=...
-                parts = object_key.split("/")
-                table_name = parts[2] if len(parts) > 2 else request.resource
+                table_name = object_key.split("/")[-4]
 
                 with self.fs.open(full_key, "rb") as f:
                     raw_content = f.read()
@@ -374,6 +373,11 @@ class IngestionService:
 
             if heartbeat_errors:
                 raise heartbeat_errors[0]
+            verified_rows: Counter[str] = Counter()
+            for descriptor in commit_files:
+                verified_rows[descriptor.table_name] += descriptor.row_count
+            if verified_rows != written_tables:
+                raise ValueError("Bronze files do not match emitted records")
             metrics = {
                 "records": total_records,
                 "files": len(commit_files),

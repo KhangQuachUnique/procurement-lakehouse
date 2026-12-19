@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from procurement.silver.control.manifest import BronzeDayManifest
-from procurement.silver.control.receipts import SilverReceipt
+from procurement.silver.control.receipts import SKIPPED_EMPTY, SilverReceipt
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,7 @@ def plan_batches(
         already_current = (
             not force
             and existing is not None
-            and existing.status == "PUBLISHED"
+            and existing.status == (SKIPPED_EMPTY if manifest.is_empty else "PUBLISHED")
             and existing.input_commit_id == manifest.commit_id
             and existing.transform_version == transform_version
         )

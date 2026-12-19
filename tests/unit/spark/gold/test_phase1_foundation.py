@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -14,9 +15,12 @@ from procurement.gold.functions import (
     register_gold_functions,
 )
 from procurement.gold.schema import (
+    CORE_INCREMENTAL_DATE_COLUMNS,
     CORE_MERGE_KEYS,
     CORE_TABLES,
+    GOLD_CORE_CONTRACTS,
     GOLD_CORE_DDLS,
+    GOLD_MART_CONTRACTS,
     GOLD_MART_DDLS,
     MART_DIMENSIONS,
     MART_FACTS,
@@ -44,8 +48,8 @@ def spark():
 
 
 def test_mart_schema_contract_completeness() -> None:
-    mart_path = Path("src/procurement/gold/mart_schema.json")
-    mart_raw = json.loads(mart_path.read_text(encoding="utf-8"))
+    manifest = Path("docs/refactor/baseline_manifest.json")
+    mart_raw = json.loads(manifest.read_text(encoding="utf-8"))["declarations"]["gold_mart"]
 
     assert set(GOLD_MART_DDLS.keys()) == set(mart_raw.keys())
     assert len(MART_DIMENSIONS) == 9
@@ -54,18 +58,20 @@ def test_mart_schema_contract_completeness() -> None:
 
     for fact_name in MART_FACTS:
         assert MART_PRIMARY_KEYS[fact_name] == "group_key"
-        assert "PARTITIONED BY (months(report_date))" in GOLD_MART_DDLS[fact_name]
+        assert GOLD_MART_CONTRACTS[fact_name].partitions == (("month", "report_date"),)
 
     for dim_name in MART_DIMENSIONS:
         assert "PARTITIONED BY" not in GOLD_MART_DDLS[dim_name]
 
-    for table_name, cols in mart_raw.items():
-        expected_col_names = [c["name"] for c in cols]
-        actual_col_names = [name for name, _ in MART_SPECS[table_name].columns]
-        assert actual_col_names == expected_col_names
+    for table_name, entry in mart_raw.items():
+        spec = MART_SPECS[table_name]
+        assert [f"{name} {dtype}" for name, dtype in spec.columns] == entry["columns"]
+        assert {name: role for name, _, role in spec.fields if role} == entry["declared_column_roles"]
 
 
 def test_core_schema_ddls_and_merge_keys() -> None:
+    baseline = json.loads(Path("docs/refactor/baseline_manifest.json").read_text())["declarations"]
+    assert all(not spec.partitions for spec in GOLD_CORE_CONTRACTS.values())
     assert len(CORE_TABLES) == 10
     assert set(GOLD_CORE_DDLS.keys()) == set(CORE_MERGE_KEYS.keys())
     for table_name, ddl in GOLD_CORE_DDLS.items():
@@ -74,6 +80,15 @@ def test_core_schema_ddls_and_merge_keys() -> None:
         assert "TIMESTAMPTZ" not in ddl
         for key_col in CORE_MERGE_KEYS[table_name]:
             assert key_col in ddl
+        expected = baseline["gold_core"][table_name]
+        assert list(CORE_MERGE_KEYS[table_name]) == expected["merge_keys"]
+        assert list(CORE_INCREMENTAL_DATE_COLUMNS.get(table_name, ())) == expected[
+            "incremental_mart_date_roles"
+        ]
+        contract = GOLD_CORE_CONTRACTS[table_name]
+        assert [
+            col.strip() for col in re.split(r",\s*(?![^()]*\))", contract.columns_ddl)
+        ] == expected["columns"]
 
 
 def test_silver_input_tables_contract() -> None:

@@ -4,12 +4,17 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from procurement.bronze.paths import dataset_prefix
 from procurement.common.catalog import get_resource
 from procurement.common.dates import VIETNAM_TZ
 from procurement.common.settings import settings
 from procurement.ingestion.engine.metadata import calculate_content_hash
 from procurement.quality.contracts import load_config, lookup, validate_detail
-from procurement.storage.committed import CommittedDay, iter_committed_records
+from procurement.storage.committed import (
+    CommittedDay,
+    iter_committed_records,
+    select_committed_days,
+)
 
 NOTICE_ROOTS = {
     "notify_contractor_standard_detail": (
@@ -31,10 +36,16 @@ def namespace() -> str:
 def selection_for(fs: Any, resource: str, manifest: Any) -> CommittedDay:
     """Build CommittedDay partition selection for given resource and manifest."""
     definition = get_resource(resource)
+    if settings.LAYERED_STORAGE:
+        day = manifest.source_date
+        selected, = select_committed_days(fs, definition, day, day)
+        if selected.run_id != manifest.run_id or selected.expected_records != manifest.bronze_records:
+            raise ValueError("Bronze commit changed during watcher selection")
+        return selected
     files = []
     for table in definition.tables:
         prefix = (
-            f"{settings.OBJECT_STORAGE_BUCKET}/bronze/{definition.identity.source}/{table}/"
+            f"{dataset_prefix(settings.OBJECT_STORAGE_BUCKET, definition.identity.source)}/{table}/"
             f"source_date={manifest.source_date}/run_id={manifest.run_id}"
         )
         files.extend((table, key) for key in sorted(fs.glob(f"{prefix}/*.parquet")))

@@ -2,10 +2,11 @@
 
 import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import pyarrow.parquet as pq
 
+from procurement.bronze.paths import dataset_prefix
 from procurement.common.catalog import ResourceDefinition
 from procurement.common.settings import settings
 from procurement.ingestion.coverage import read_coverage
@@ -20,6 +21,46 @@ class CommittedDay:
     files: tuple[tuple[str, str], ...]
 
 
+def layered_days(definition: ResourceDefinition, start: date, end: date):
+    """Freeze the PostgreSQL commit list, including days without a published commit."""
+    from procurement.bootstrap import get_metadata_service
+    from procurement.metadata.models import PartitionIdentity
+
+    if start > end or settings.OBJECT_STORAGE_BUCKET != "bronze":
+        raise ValueError("Expected ordered dates and the bronze bucket")
+    identity = definition.identity
+    dates = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    views = get_metadata_service().get_snapshot(
+        [PartitionIdentity(identity.source, identity.resource, d) for d in dates]
+    )
+    by_day = {v.partition.identity.source_date: v for v in views if v.commit is not None}
+    for day in dates:
+        view = by_day.get(day)
+        if view is None:
+            yield day, None
+            continue
+        files = []
+        runs = set()
+        for f in view.files:
+            prefix = f"vneps/{f.table_name}/source_date={day}/run_id="
+            if (
+                f.bucket != "bronze"
+                or f.table_name not in definition.tables
+                or not f.object_key.startswith(prefix)
+            ):
+                raise ValueError(f"Unexpected Bronze file at {day}")
+            runs.add(f.object_key[len(prefix) :].split("/")[0])
+            files.append((f.table_name, f"{f.bucket}/{f.object_key}"))
+        if (
+            len(runs) > 1
+            or len(files) != view.commit.file_count
+            or sum(f.row_count for f in view.files) != view.commit.record_count
+        ):
+            raise ValueError(f"Inconsistent Bronze manifest at {day}")
+        run_id = next(iter(runs), str(view.commit.attempt_id))
+        yield day, CommittedDay(day, run_id, view.commit.record_count, tuple(files))
+
+
 def select_committed_days(
     fs,
     definition: ResourceDefinition,
@@ -31,6 +72,14 @@ def select_committed_days(
     runs=None,
 ) -> tuple[CommittedDay, ...]:
     selected = []
+    if settings.LAYERED_STORAGE:
+        for source_date, selection in layered_days(definition, start, end):
+            if selection is None:
+                raise ValueError(
+                    f"No committed attempt: {definition.identity.resource}/{source_date}"
+                )
+            selected.append(selection)
+        return tuple(selected)
     for day in read_coverage(fs, definition.identity, start, end, workers=workers, runs=runs):
         if day.effective is None:
             raise ValueError(
@@ -40,7 +89,7 @@ def select_committed_days(
         files = []
         for table in definition.tables:
             prefix = (
-                f"{settings.OBJECT_STORAGE_BUCKET}/bronze/{dataset}/{table}/"
+                f"{dataset_prefix(settings.OBJECT_STORAGE_BUCKET, dataset)}/{table}/"
                 f"source_date={day.source_date}/run_id={attempt.run_id}"
             )
             files.extend((table, key) for key in sorted(fs.glob(f"{prefix}/*.parquet")))

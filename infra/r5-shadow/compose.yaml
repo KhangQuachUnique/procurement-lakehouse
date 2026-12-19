@@ -1,0 +1,39 @@
+# R6 live services share these volumes. Keep the Compose project name stable.
+name: procurement-r5-shadow
+services:
+  storage:
+    restart: unless-stopped
+    image: chrislusf/seaweedfs:4.46
+    command: mini -dir=/data -tableBucket=silver,gold
+    environment:
+      AWS_ACCESS_KEY_ID: r5shadow
+      AWS_SECRET_ACCESS_KEY: ${R5_STORAGE_KEY:?}
+      S3_BUCKET: bronze
+    ports:
+      - 127.0.0.1:38333:8333
+      - 127.0.0.1:38181:8181
+    networks:
+      default:
+        aliases: [object-storage]
+    volumes: [warehouse:/data]
+  db:
+    restart: unless-stopped
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${R5_DB_KEY:?}
+      POSTGRES_DB: r5_shadow
+    ports: ["127.0.0.1:35432:5432"]
+    volumes: [metadata:/var/lib/postgresql/data]
+  trino:
+    restart: unless-stopped
+    image: trinodb/trino:476
+    entrypoint: ["/bin/bash", "/opt/entrypoint.sh"]
+    volumes: ["../trino/entrypoint.sh:/opt/entrypoint.sh:ro"]
+    environment:
+      LAYERED_STORAGE: "true"
+      OBJECT_STORAGE_ACCESS_KEY: r5shadow
+      OBJECT_STORAGE_SECRET_KEY: ${R5_STORAGE_KEY:?}
+    ports: ["127.0.0.1:38085:8080"]
+volumes:
+  warehouse:
+  metadata:

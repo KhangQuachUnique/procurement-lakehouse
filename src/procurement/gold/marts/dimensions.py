@@ -1,4 +1,4 @@
-"""Tier 2 Public Dimensions (9 dim_* tables) matching ``mart_schema.json`` 1-to-1."""
+"""Tier 2 Public Dimensions (9 dim_* tables) matching the Mart schema."""
 
 from __future__ import annotations
 

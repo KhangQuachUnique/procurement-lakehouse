@@ -55,7 +55,6 @@ module_name = "procurement.orchestration.definitions"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"procurement.gold" = ["*.json"]
 "procurement.quality" = ["*.toml"]
 
 [tool.pytest.ini_options]

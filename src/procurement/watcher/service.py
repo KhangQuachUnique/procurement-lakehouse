@@ -16,7 +16,10 @@ from procurement.common.settings import settings
 from procurement.ingestion.coverage import CoverageDay, read_coverage
 from procurement.ingestion.engine.metadata import calculate_content_hash
 from procurement.ingestion.engine.pagination import iter_search_pages
-from procurement.ingestion.sources.muasamcong.bid_opening.resource import BidOpeningApi
+from procurement.ingestion.sources.muasamcong.bid_opening.resource import (
+    BidOpeningApi,
+    InvalidFinancialMetadata,
+)
 from procurement.ingestion.sources.muasamcong.client import MuasamcongClient
 from procurement.ingestion.sources.muasamcong.concurrency import RequestBudget
 from procurement.quality.contracts import load_config, lookup, validate_detail
@@ -24,6 +27,7 @@ from procurement.quality.storage import read_quality_contexts
 from procurement.storage.committed import CommittedDay, iter_committed_records
 from procurement.storage.control import list_run_manifests, read_day_manifest
 from procurement.watcher.policy import NOTICE_ROOTS, calculate_due_date
+from procurement.watcher.policy import selection_for as select_by_run
 from procurement.watcher.store import WatchStore, namespace
 
 _ORIG_LIST_RUN_MANIFESTS = list_run_manifests
@@ -91,7 +95,7 @@ def _pg_committed_bounds(identity: Any) -> tuple[date, date] | None:
     return dates[0], dates[-1]
 
 
-def _pg_coverage_for_dates(identity: Any, dates: list[date]) -> dict[date, CoverageDay] | None:
+def _pg_coverage_for_dates(identity: Any, dates: list[date]) -> dict[date, CoverageDay[SimpleNamespace]] | None:
     if not dates:
         return {}
     try:
@@ -138,19 +142,14 @@ def selection_for(fs: Any, resource: str, manifest: Any) -> CommittedDay:
         records = getattr(
             manifest, "bronze_records", getattr(manifest, "record_count", 0)
         )
+        if settings.LAYERED_STORAGE and any(
+            not key.startswith(f"bronze/vneps/{table}/source_date={manifest.source_date}/run_id={run_id}/")
+            for table, key in files
+        ):
+            raise ValueError("Watcher requires a layered Bronze commit")
         if files or records == 0:
             return CommittedDay(manifest.source_date, run_id, records, files)
-    definition = get_resource(resource)
-    files = []
-    for table in definition.tables:
-        prefix = (
-            f"{settings.OBJECT_STORAGE_BUCKET}/bronze/{definition.identity.source}/{table}/"
-            f"source_date={manifest.source_date}/run_id={manifest.run_id}"
-        )
-        files.extend((table, key) for key in sorted(fs.glob(f"{prefix}/*.parquet")))
-    return CommittedDay(
-        manifest.source_date, manifest.run_id, manifest.bronze_records, tuple(files)
-    )
+    return select_by_run(fs, resource, manifest)
 
 
 def opening_states(fs: Any, manifest: Any) -> dict[tuple[Any, Any, Any], str]:
@@ -291,6 +290,8 @@ def seed(
         list_run_manifests is _ORIG_LIST_RUN_MANIFESTS
         and read_coverage is _ORIG_READ_COVERAGE
     )
+    notices: list[CoverageDay] = []
+    openings: dict[date, Any] = {}
     pg_bounds = _pg_committed_bounds(identity) if use_pg else None
     if pg_bounds is not None:
         start = start or pg_bounds[0]
@@ -306,6 +307,8 @@ def seed(
         else:
             pg_bounds = None
     if pg_bounds is None:
+        if settings.LAYERED_STORAGE:
+            raise ValueError("Watcher requires PostgreSQL coverage for layered storage")
         runs = list_run_manifests(fs, identity, workers=settings.OPS_SYNC_WORKERS)
         if not runs and (start is None or end is None):
             return {"seeded_days": 0, "coverage": "no_tbmt_manifests"}
@@ -659,6 +662,8 @@ def check(
                     ),
                 )
             results.append({"day": str(day), "status": "error", "error": error})
+            if isinstance(exc, InvalidFinancialMetadata):
+                continue
             # Auth/storage/uncertain commits must stop this scheduler too.
             raise
     return {"days": results, **store.status(now, start=start, end=end)}

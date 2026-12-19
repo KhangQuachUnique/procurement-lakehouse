@@ -43,6 +43,9 @@ _LOT_SCHEMA = T.StructType(
 _RESULT_ROOT_FIELDS = [
     T.StructField("id", T.StringType()),
     T.StructField("resultVersion", T.StringType()),
+    T.StructField("notifyId", T.StringType()),
+    T.StructField("isInternet", T.StringType()),
+    T.StructField("bidForm", T.StringType()),
     T.StructField("notifyNo", T.StringType()),
     T.StructField("notifyVersion", T.StringType()),
     T.StructField("bidId", T.StringType()),
@@ -102,6 +105,10 @@ RESULT_REVISION_DDL = """
     status_raw STRING,
     dq_status STRING
 """
+
+RESULT_REVISION_V2_DDL = (
+    RESULT_REVISION_DDL.rstrip() + ", notify_id STRING, is_internet BOOLEAN, bid_form STRING"
+)
 
 AWARD_LOT_DDL = """
     award_lot_id STRING,

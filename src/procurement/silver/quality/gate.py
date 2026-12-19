@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
@@ -25,31 +26,36 @@ def run_post_load_gate(
     quarantine_table: str,
     branch_name: str,
     target_dates: list[date],
-    expected_raw_rows: int,
+    expected_valid: dict[date, int],
+    expected_quarantine: dict[date, int],
 ) -> tuple[bool, list[GateCheckResult]]:
     """Verify committed candidate data on WAP branch before fast-forwarding main."""
     checks: list[GateCheckResult] = []
     quar_ref = f"{catalog}.{namespace}.{quarantine_table}"
     in_dates_sql = ", ".join(f"DATE '{d.isoformat()}'" for d in target_dates)
-    total_valid_rows = 0
+    actual_valid: Counter[date] = Counter()
 
     # 1. Primary key non-null & uniqueness for every primary revision table on WAP branch
     for primary_table, pk_column in primary_tables:
         prim_ref = f"{catalog}.{namespace}.{primary_table}"
-        pk_row = spark.sql(
+        rows = spark.sql(
             f"""
             SELECT
-                COUNT(*) AS total_rows,
+                source_date, COUNT(*) AS total_rows,
                 COUNT({pk_column}) AS non_null_pks,
                 COUNT(DISTINCT {pk_column}) AS distinct_pks
             FROM {prim_ref} VERSION AS OF '{branch_name}'
             WHERE source_date IN ({in_dates_sql})
+            GROUP BY GROUPING SETS ((source_date), ())
             """
-        ).collect()[0]
+        ).collect()
+        pk_row = next(row for row in rows if row["source_date"] is None)
+        for row in rows:
+            if row["source_date"] is not None:
+                actual_valid[row["source_date"]] += int(row["total_rows"])
         valid_rows = int(pk_row["total_rows"])
         non_null_pks = int(pk_row["non_null_pks"])
         distinct_pks = int(pk_row["distinct_pks"])
-        total_valid_rows += valid_rows
 
         checks.append(
             GateCheckResult(
@@ -66,25 +72,30 @@ def run_post_load_gate(
             )
         )
 
-    # 2. Raw-grain reconciliation across all primary tables + shared quarantine (scoped by resource)
-    quar_row = spark.sql(
+    # 2. Reconcile staged rows against the post-dedup selectors for every input day.
+    quarantine_rows = spark.sql(
         f"""
-        SELECT COUNT(*) AS q_rows
+        SELECT source_date, COUNT(*) AS q_rows
         FROM {quar_ref} VERSION AS OF '{branch_name}'
         WHERE resource = '{resource}'
           AND source_date IN ({in_dates_sql})
+        GROUP BY source_date
         """
-    ).collect()[0]
-    quar_rows = int(quar_row["q_rows"])
-
-    reconciled_ok = (total_valid_rows + quar_rows > 0) if expected_raw_rows > 0 else (total_valid_rows == 0)
-    checks.append(
-        GateCheckResult(
-            check_name="raw_grain_non_empty_reconciliation",
-            passed=reconciled_ok,
-            detail=f"valid={total_valid_rows}, quarantined={quar_rows}, expected_raw={expected_raw_rows}",
+    ).collect()
+    actual_quarantine = {row["source_date"]: int(row["q_rows"]) for row in quarantine_rows}
+    for day in target_dates:
+        valid = actual_valid[day]
+        quarantine = actual_quarantine.get(day, 0)
+        checks.append(
+            GateCheckResult(
+                check_name=f"staged_rows:{day}",
+                passed=valid == expected_valid[day] and quarantine == expected_quarantine[day],
+                detail=(
+                    f"valid={valid}/{expected_valid[day]}, "
+                    f"quarantined={quarantine}/{expected_quarantine[day]}"
+                ),
+            )
         )
-    )
 
     all_passed = all(c.passed for c in checks)
     return all_passed, checks

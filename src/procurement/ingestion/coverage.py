@@ -12,10 +12,10 @@ from procurement.storage.control import list_day_manifests, list_run_manifests, 
 
 
 @dataclass(frozen=True)
-class CoverageDay:
+class CoverageDay[T]:
     source_date: date
-    effective: DayManifest | None
-    latest: DayManifest | None
+    effective: T | None
+    latest: T | None
     active_run_ids: tuple[str, ...]
 
     @property
@@ -27,7 +27,7 @@ class CoverageDay:
         return "no_attempt" if self.latest is None else "failed"
 
 
-def read_coverage(fs, identity: ResourceIdentity, start: date, end: date, *, runs=None, workers=1) -> list[CoverageDay]:
+def read_coverage(fs, identity: ResourceIdentity, start: date, end: date, *, runs=None, workers=1) -> list[CoverageDay[DayManifest]]:
     if start > end:
         raise ValueError("start must be before or equal to end")
     by_date: dict[date, list[DayManifest]] = defaultdict(list)

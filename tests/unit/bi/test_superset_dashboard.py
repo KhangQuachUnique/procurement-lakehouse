@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 import subprocess
@@ -13,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import jinja2
+import pytest
 import yaml
 
 from procurement.bi.superset_dashboard import (
@@ -21,9 +21,10 @@ from procurement.bi.superset_dashboard import (
     build_bundle_files,
     export_bundle_zip,
 )
+from procurement.gold.control.releases import GoldRelease
+from procurement.gold.marts.schema import MART_SPECS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-MART_SCHEMA_PATH = REPO_ROOT / "src" / "procurement" / "gold" / "mart_schema.json"
 TRINO_ENTRYPOINT = REPO_ROOT / "infra" / "trino" / "entrypoint.sh"
 SUPERSET_CONFIG_PATH = REPO_ROOT / "infra" / "superset" / "superset_config.py"
 
@@ -178,7 +179,6 @@ def test_dashboard_tabs_grid_and_native_filters(tmp_path: Path) -> None:
 
 
 def test_sql_references_match_mart_schema_and_jinja_renders_safely() -> None:
-    mart_schema = json.loads(MART_SCHEMA_PATH.read_text(encoding="utf-8"))
     files = build_bundle_files()
     env = jinja2.Environment()
 
@@ -192,8 +192,8 @@ def test_sql_references_match_mart_schema_and_jinja_renders_safely() -> None:
         sql_text = ds["sql"]
         referenced_tables = set(table_ref_re.findall(sql_text))
         assert referenced_tables, f"{ds['table_name']} has no Iceberg table references"
-        assert referenced_tables <= set(mart_schema), (
-            f"{ds['table_name']} references unknown mart tables: {referenced_tables - set(mart_schema)}"
+        assert referenced_tables <= set(MART_SPECS), (
+            f"{ds['table_name']} references unknown mart tables: {referenced_tables - set(MART_SPECS)}"
         )
 
         # Render both empty filters and single-quoted filters via Jinja2
@@ -230,6 +230,45 @@ def test_bundle_uuids_and_files_are_deterministic_and_cli_runs(tmp_path: Path) -
     )
     assert out_zip.is_file()
     assert "17 datasets, 44 charts, 6 tabs" in res.stdout
+
+
+def test_pinned_bundle_has_one_snapshot_per_relation_and_separate_asset_ids() -> None:
+    refs = {f"shadow_mart.{table}": snap for snap, table in enumerate(MART_SPECS, 1)}
+    releases = (GoldRelease("gold_old", refs), GoldRelease("gold_new", refs))
+    asset_ids = []
+    for release in releases:
+        docs = {
+            path: yaml.safe_load(doc)
+            for path, doc in build_bundle_files(
+                SupersetBundleConfig(gold_namespace="shadow_mart", release=release)
+            ).items()
+        }
+        datasets = [doc for path, doc in docs.items() if path.startswith("datasets/")]
+        charts = [doc for path, doc in docs.items() if path.startswith("charts/")]
+        dashboard = next(doc for path, doc in docs.items() if path.startswith("dashboards/"))
+        assert (len(datasets), len(charts)) == (17, 44)
+        ds_ids = {doc["uuid"] for doc in datasets}
+        chart_ids = {doc["uuid"] for doc in charts}
+        assert {doc["dataset_uuid"] for doc in charts} <= ds_ids
+        assert {
+            node["meta"]["uuid"] for node in dashboard["position"].values()
+            if isinstance(node, dict) and node.get("type") == "CHART"
+        } == chart_ids
+        for native_filter in dashboard["metadata"]["native_filter_configuration"]:
+            assert {target["datasetUuid"] for target in native_filter["targets"]} <= ds_ids
+        for dataset in datasets:
+            refs_found = re.findall(
+                r'"lake"\."shadow_mart"\."(\w+)"(?: FOR VERSION AS OF (\d+))?',
+                dataset["sql"],
+            )
+            assert refs_found
+            assert all(snapshot == str(refs[f"shadow_mart.{table}"]) for table, snapshot in refs_found)
+            assert dataset["table_name"].endswith(f"__{release.run_id}")
+        asset_ids.append(ds_ids | chart_ids | {dashboard["uuid"]})
+
+    assert not asset_ids[0] & asset_ids[1]
+    with pytest.raises(KeyError, match="shadow_mart"):
+        build_bundle_files(SupersetBundleConfig(gold_namespace="shadow_mart", release=GoldRelease("bad", {})))
 
 
 def test_trino_entrypoint_syntax_and_rendered_properties(tmp_path: Path) -> None:

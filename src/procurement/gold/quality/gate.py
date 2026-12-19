@@ -6,8 +6,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
 
-from procurement.gold.schema import MART_PRIMARY_KEYS
+from procurement.gold.marts.schema import MART_PRIMARY_KEYS
 
 
 @dataclass
@@ -31,7 +32,7 @@ def run_gold_quality_gate(
 
     Checks:
       1. 0 NULL primary keys and 0 duplicate primary keys on every one of the 17 tables.
-      2. Cross-fact VND reconciliation: fact_award_daily.award_amount_sum == fact_supplier_daily.award_amount_sum.
+      2. Award and supplier amounts and scope counts agree by date, geo, sector and currency.
       3. dim_date guard: 0 dates < 2000-01-01 or > 2035-12-31.
     """
     result = GoldGateResult(passed=True)
@@ -72,28 +73,51 @@ def run_gold_quality_gate(
                     f"{tbl}: {total - distinct_pks} duplicate primary keys ({pk})"
                 )
 
-        # Cross-fact award amount reconciliation
-        _set_branch_for("fact_award_daily")
-        awd_row = spark.sql(
-            f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_award_daily"
+        grain = ("report_date", "geography_key", "sector_key", "currency_key")
+        measures = (
+            "award_amount_sum", "award_scope_count",
+            "effective_award_scope_count", "eligible_amount_count",
+        )
+        facts = []
+        for table in ("fact_award_daily", "fact_supplier_daily"):
+            _set_branch_for(table)
+            facts.append(
+                spark.table(f"{catalog}.{namespace}.{table}").select(*grain, *measures)
+                .withColumn("is_supplier", F.lit(table == "fact_supplier_daily"))
+            )
+        sums = [
+            F.sum(F.when(F.col("is_supplier") == is_supplier, F.col(measure)).otherwise(0))
+            .alias(f"{side}_{measure}")
+            for side, is_supplier in (("award", False), ("supplier", True))
+            for measure in measures
+        ]
+        null_measure = F.lit(False)
+        for measure in measures:
+            null_measure |= F.col(measure).isNull()
+        totals = facts[0].unionByName(facts[1]).groupBy(*grain).agg(
+            *sums, F.count_if(null_measure).alias("null_measures"),
+        )
+        mismatch = F.col("null_measures") > 0
+        for measure in measures:
+            mismatch |= ~F.col(f"award_{measure}").eqNullSafe(F.col(f"supplier_{measure}"))
+        reconciled = totals.agg(
+            F.count_if(mismatch).alias("mismatched_groups"),
+            F.sum(F.when(F.col("currency_key") == "VND", F.col("award_award_amount_sum"))).alias(
+                "vnd_award"
+            ),
+            F.sum(F.when(F.col("currency_key") == "VND", F.col("supplier_award_amount_sum"))).alias(
+                "vnd_supplier"
+            ),
         ).first()
-        if awd_row is None:
-            raise RuntimeError("Empty award_amount_sum check result")
-        awd_sum = awd_row[0]
-        _set_branch_for("fact_supplier_daily")
-        sup_row = spark.sql(
-            f"SELECT COALESCE(SUM(award_amount_sum), CAST(0 AS DECIMAL(38,6))) FROM {catalog}.{namespace}.fact_supplier_daily"
-        ).first()
-        if sup_row is None:
-            raise RuntimeError("Empty supplier award_amount_sum check result")
-        sup_sum = sup_row[0]
-        result.award_amount_sum = Decimal(str(awd_sum))
-        result.supplier_amount_sum = Decimal(str(sup_sum))
-        if result.award_amount_sum != result.supplier_amount_sum:
+        if reconciled is None:
+            raise RuntimeError("Missing award/supplier reconciliation result")
+        result.award_amount_sum = Decimal(reconciled["vnd_award"] or 0)
+        result.supplier_amount_sum = Decimal(reconciled["vnd_supplier"] or 0)
+        if reconciled["mismatched_groups"]:
             result.passed = False
             result.failures.append(
-                f"Cross-fact award sum mismatch: fact_award_daily={result.award_amount_sum} "
-                f"!= fact_supplier_daily={result.supplier_amount_sum}"
+                f"Award/supplier reconciliation failed for {reconciled['mismatched_groups']} "
+                "date/geography/sector/currency groups"
             )
 
         # dim_date bounds guard

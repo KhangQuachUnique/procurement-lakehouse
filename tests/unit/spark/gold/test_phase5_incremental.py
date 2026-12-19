@@ -11,9 +11,8 @@ from pyspark.sql import functions as F
 
 from procurement.gold.cli import main as gold_spark_cli_main
 from procurement.gold.runner import (
-    _STATIC_GOLD_DIMS,
     _build_affected_months_condition,
-    _ensure_core_mor_properties,
+    _prepare_gold_outputs,
     run_spark_gold_incremental,
     run_spark_gold_rebuild,
 )
@@ -41,6 +40,17 @@ def _test_cfg() -> SparkSilverSettings:
         app_database_url="postgresql://test:test@localhost/test",
         iceberg_namespace="silver_spark",
     )
+
+
+def test_manifest_run_does_not_dispatch_to_legacy_incremental() -> None:
+    with (
+        patch("procurement.gold.runner._create_pg_engine") as legacy_engine,
+        patch("procurement.gold.runner.run_spark_gold_rebuild") as rebuild,
+    ):
+        assert run_spark_gold_incremental(publish_manifest=True) is rebuild.return_value
+    assert rebuild.call_args.kwargs["publish_manifest"] is True
+    assert rebuild.call_args.kwargs["skip_matching_release"] is True
+    legacy_engine.assert_not_called()
 
 
 def test_merge_into_table_sql() -> None:
@@ -98,6 +108,32 @@ def test_incremental_returns_noop_when_snapshots_unchanged() -> None:
     mock_deltas.assert_not_called()
 
 
+@pytest.mark.parametrize("changed_field", ["event_start", "event_end", "observation_day"])
+def test_incremental_rebuilds_when_requested_dates_change(changed_field: str) -> None:
+    snapshots = {"package_revision": 1}
+    requested = {
+        "event_start": date(2025, 1, 1),
+        "event_end": date(2025, 12, 31),
+        "observation_day": date(2025, 12, 31),
+    }
+    store = MagicMock()
+    store.get_latest_published_watermarks.return_value = {
+        **requested, changed_field: date(2024, 12, 31), "silver_snapshots": snapshots,
+    }
+    with (
+        patch("procurement.gold.runner._create_pg_engine"),
+        patch("procurement.gold.runner.GoldWatermarkStore", return_value=store),
+        patch("procurement.gold.runner.read_silver_snapshot_ids", return_value=snapshots),
+        patch("procurement.gold.runner.load_silver_incremental_deltas") as delta_scan,
+        patch("procurement.gold.runner.run_spark_gold_rebuild") as rebuild,
+    ):
+        result = run_spark_gold_incremental(settings=_test_cfg(), spark=MagicMock(), **requested)
+
+    assert result is rebuild.return_value
+    assert rebuild.call_args.kwargs["silver_snapshots"] == snapshots
+    delta_scan.assert_not_called()
+
+
 def test_incremental_falls_back_to_rebuild_on_expired_snapshot() -> None:
     prev_snaps = {"package_revision": 1001}
     curr_snaps = {"package_revision": 1005}
@@ -123,6 +159,51 @@ def test_incremental_falls_back_to_rebuild_on_expired_snapshot() -> None:
 
     assert res["status"] == "PUBLISHED"
     mock_rebuild.assert_called_once()
+    assert mock_rebuild.call_args.kwargs["silver_snapshots"] == curr_snaps
+
+
+@pytest.mark.parametrize("table", [
+    "result_revision", "award_lot", "award_contractor",
+    "package_location", "notice_location", "opening_submission",
+])
+def test_incremental_rebuilds_when_input_scope_is_unverified(table: str) -> None:
+    current = {table: 2002, "package_revision": None}
+    store = MagicMock()
+    store.get_latest_published_watermarks.return_value = {
+        "silver_snapshots": {**current, table: 1001},
+    }
+    spark = MagicMock()
+    with (
+        patch("procurement.gold.runner._create_pg_engine"),
+        patch("procurement.gold.runner.GoldWatermarkStore", return_value=store),
+        patch("procurement.gold.runner.read_silver_snapshot_ids", return_value=current),
+        patch("procurement.gold.runner.load_silver_incremental_deltas") as delta_scan,
+        patch("procurement.gold.runner.run_spark_gold_rebuild") as rebuild,
+    ):
+        assert run_spark_gold_incremental(settings=_test_cfg(), spark=spark) is rebuild.return_value
+
+    assert rebuild.call_args.kwargs["silver_snapshots"] == current
+    assert rebuild.call_args.kwargs["spark"] is spark
+    delta_scan.assert_not_called()
+    spark.sparkContext.setCheckpointDir.assert_not_called()
+
+
+def test_changed_snapshots_without_affected_keys_require_rebuild() -> None:
+    current = {"package_revision": 2002}
+    store = MagicMock()
+    store.get_latest_published_watermarks.return_value = {"silver_snapshots": {"package_revision": 1}}
+    spark = MagicMock()
+    with (
+        patch("procurement.gold.runner._create_pg_engine"),
+        patch("procurement.gold.runner.GoldWatermarkStore", return_value=store),
+        patch("procurement.gold.runner.read_silver_snapshot_ids", return_value=current),
+        patch("procurement.gold.runner.load_silver_incremental_deltas"),
+        patch("procurement.gold.runner._filter_silver_views_to_affected", return_value=0),
+        patch("procurement.gold.runner.run_spark_gold_rebuild") as rebuild,
+    ):
+        assert run_spark_gold_incremental(settings=_test_cfg(), spark=spark) is rebuild.return_value
+
+    assert rebuild.call_args.kwargs["silver_snapshots"] == current
 
 
 def test_gold_spark_cli_run_dispatch() -> None:
@@ -171,33 +252,37 @@ def test_build_affected_months_condition_rollover_and_null(spark) -> None:
     assert df.where(empty_cond).count() == 0
 
 
-def test_ensure_core_mor_properties_skips_when_already_set() -> None:
-    fake_spark = MagicMock()
-    prop_rows = [
-        {"key": "write.delete.mode", "value": "merge-on-read"},
-        {"key": "write.update.mode", "value": "merge-on-read"},
-        {"key": "write.merge.mode", "value": "merge-on-read"},
-    ]
+def test_gold_refuses_incremental_if_core_table_is_missing() -> None:
+    from procurement.gold.schema import GOLD_CORE_CONTRACTS
+    from procurement.spark.table_contract import TableContractError
 
-    class _Row(dict):
-        def asDict(self, recursive: bool = False):
-            return dict(self)
+    with (
+        patch(
+            "procurement.gold.runner.validate_existing_tables",
+            side_effect=[(GOLD_CORE_CONTRACTS["fact_award"],), ()],
+        ) as check,
+        patch("procurement.gold.runner.prepare_tables") as create,
+        pytest.raises(TableContractError, match="Missing Gold tables.*fact_award.*rebuild"),
+    ):
+        _prepare_gold_outputs(
+            MagicMock(),
+            catalog="lake",
+            core_namespace="gold_spark_core",
+            gold_namespace="gold_spark",
+            bootstrap=False,
+        )
+    assert check.call_count == 2
+    create.assert_not_called()
 
-    fake_spark.sql.return_value.collect.return_value = [_Row(p) for p in prop_rows]
-    _ensure_core_mor_properties(
-        fake_spark,
-        catalog="lake",
-        core_namespace="gold_spark_core",
-        table_names=["fact_award"],
-    )
-    executed = [c.args[0] for c in fake_spark.sql.call_args_list]
-    assert len(executed) == 1
-    assert executed[0].startswith("SHOW TBLPROPERTIES")
 
+def test_incremental_mart_strategy_is_explicit() -> None:
+    from procurement.gold.schema import MART_SPECS
 
-def test_dynamic_dims_not_in_static_gold_dims() -> None:
-    assert {"dim_currency", "dim_sector", "dim_geography"}.isdisjoint(_STATIC_GOLD_DIMS)
-    assert _STATIC_GOLD_DIMS == {"dim_value_band", "dim_duration_metric", "dim_progress_status"}
+    kept = {name for name, spec in MART_SPECS.items() if spec.incremental_write == "keep"}
+    assert kept == {"dim_value_band", "dim_duration_metric", "dim_progress_status"}
+    assert MART_SPECS["fact_status_daily"].partition_col == "report_date"
+    assert MART_SPECS["fact_status_daily"].incremental_write == "replace"
+    assert MART_SPECS["fact_award_daily"].incremental_write == "overwrite_months"
 
 
 def test_event_end_defaults_to_today_vn() -> None:
@@ -241,7 +326,7 @@ def test_event_end_defaults_to_today_vn() -> None:
         patch("procurement.gold.runner.build_competition", return_value={"fact_bidding_competition": MagicMock()}),
         patch("procurement.gold.runner.build_public_dimensions", return_value={}),
         patch("procurement.gold.runner.build_public_facts", return_value={}),
-        patch("procurement.gold.runner._ensure_gold_namespace_and_tables"),
+        patch("procurement.gold.runner._prepare_gold_outputs"),
         patch("procurement.gold.runner._stage_full_replace_wap"),
         patch("procurement.gold.runner.publish_wap_branch"),
         patch(

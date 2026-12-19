@@ -69,6 +69,7 @@ def render_runner_summary(summary: dict[str, Any], *, master: str | None = None)
         table.add_column("Status")
         table.add_column("Batches", justify="right")
         table.add_column("Missing Days", justify="right")
+        table.add_column("Empty Days Preserved", justify="right")
         table.add_column("Wall (s)", justify="right")
 
         for item in summary["results"]:
@@ -77,6 +78,7 @@ def render_runner_summary(summary: dict[str, Any], *, master: str | None = None)
                 _status_style(str(item["status"])),
                 str(len(item["batches"])),
                 str(len(item["missing_bronze_dates"])),
+                str(len(item.get("empty_bronze_dates", []))),
                 f"{item['wall_s']:.2f}",
             )
         console.print(table)
@@ -96,6 +98,7 @@ def render_runner_summary(summary: dict[str, Any], *, master: str | None = None)
         print(
             f"  - {item['resource']}: status={item['status']} "
             f"batches={len(item['batches'])} missing_days={len(item['missing_bronze_dates'])} "
+            f"preserved_empty_days={len(item.get('empty_bronze_dates', []))} "
             f"wall_s={item['wall_s']}"
         )
     if summary.get("resources_failed"):

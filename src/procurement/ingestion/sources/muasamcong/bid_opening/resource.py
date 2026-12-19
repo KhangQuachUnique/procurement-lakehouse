@@ -58,6 +58,10 @@ def request_body(context):
     }
 
 
+class InvalidFinancialMetadata(DetailValidationError):
+    """The round endpoint answered but its publication metadata is unusable."""
+
+
 class BidOpeningApi:
     def __init__(self, client):
         self.client = client
@@ -339,11 +343,16 @@ class BidOpeningApi:
             contract.model_copy(update={"assembly": False, "roots": [ROUND_ROOT]}),
         )
         if (
-            result["status"] not in {"pass", "warn"}
+            not isinstance(response, dict)
             or response.get("error")
+            or response.get("status") in (401, 403, 429, "401", "403", "429")
             or response.get("success") is False
         ):
             raise DetailValidationError("Invalid financial publication metadata")
+        if result["status"] not in {"pass", "warn"}:
+            if "bidoBidroundMngViewDTO" not in response:
+                raise DetailValidationError("Unexpected financial publication response")
+            raise InvalidFinancialMetadata("Invalid financial publication metadata")
         if opening_mode(payload, context) != DUAL:
             raise DetailValidationError(
                 "Opening mode changed during financial publication check"

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any
 
+from procurement.bronze.paths import dataset_prefix
 from procurement.common.catalog import get_resource
 from procurement.common.settings import settings
 from procurement.ingestion.coverage import read_coverage
@@ -54,7 +55,7 @@ def verify_output(
     """Read back written parquet files and verify hashes and validity against expected records."""
     files = []
     for table in get_resource(identity.resource).tables:
-        prefix = f"{settings.OBJECT_STORAGE_BUCKET}/bronze/{identity.source}/{table}/source_date={day}/run_id={run_id}"
+        prefix = f"{dataset_prefix(settings.OBJECT_STORAGE_BUCKET, identity.source)}/{table}/source_date={day}/run_id={run_id}"
         files.extend((table, key) for key in sorted(fs.glob(f"{prefix}/*.parquet")))
     selection = CommittedDay(day, run_id, count, tuple(files))
     observed: set[tuple[Any, Any]] = set()

@@ -132,6 +132,12 @@ def test_gold_spark_cli_dispatch() -> None:
         assert rc == 0
         assert mock_rebuild.call_args.kwargs["gold_namespace"] == "gold_spark_test"
         assert mock_rebuild.call_args.kwargs["event_end"] is None
+        assert mock_rebuild.call_args.kwargs["publish_manifest"] is False
+        assert gold_spark_cli_main([
+            "rebuild", "--publish-manifest",
+            "--namespace", "shadow_mart", "--core-namespace", "shadow_core",
+        ]) == 0
+        assert mock_rebuild.call_args.kwargs["publish_manifest"] is True
 
     with patch("procurement.gold.cli.maintenance_main", return_value=0) as mock_maint:
         assert gold_spark_cli_main(["maintain", "--k3s", "--dry-run-orphans"]) == 0
@@ -156,3 +162,6 @@ def test_gold_spark_cli_dispatch() -> None:
     with pytest.raises(SystemExit) as exc_info:
         gold_spark_cli_main(["run", "--skip-core-persist"])
     assert exc_info.value.code != 0
+
+    with pytest.raises(SystemExit, match="2"):
+        gold_spark_cli_main(["rebuild", "--publish-manifest"])

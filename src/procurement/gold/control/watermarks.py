@@ -102,6 +102,18 @@ class GoldWatermarkStore:
                 },
             )
 
+    def fail_if_running(self, namespace: str, run_id: str, reason: str) -> None:
+        """A lost acknowledgement must never demote a committed release."""
+        with self._engine.begin() as conn:
+            conn.execute(
+                text("""
+                    UPDATE gold_spark_meta.runs
+                    SET status = 'FAILED', error_message = :reason, updated_at = NOW()
+                    WHERE run_id = :run_id AND gold_namespace = :namespace AND status = 'RUNNING'
+                """),
+                {"namespace": namespace, "run_id": run_id, "reason": reason},
+            )
+
     def get_latest_published_watermarks(
         self,
         *,

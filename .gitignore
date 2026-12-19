@@ -66,6 +66,7 @@ temp/
 # Local Data
 # =========================
 data/
+/artifacts/
 exports/*
 !exports/profiling/
 imports/

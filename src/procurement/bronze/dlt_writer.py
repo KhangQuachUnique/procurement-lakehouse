@@ -8,7 +8,7 @@ import dlt
 from dlt.destinations import filesystem
 
 from procurement.bronze.models import BronzeRecord
-from procurement.bronze.paths import bronze_layout_template
+from procurement.bronze.paths import bronze_layout_template, bronze_root
 from procurement.bronze.writer import BronzeWriteError, serialize_record
 from procurement.common.cancellation import INTERRUPTIONS
 
@@ -48,10 +48,10 @@ def create_bronze_destination(
     )
     if is_local:
         clean_path = str(b).removeprefix("file://").replace("\\", "/")
-        bucket_url = clean_path.rstrip("/") + "/bronze"
+        bucket_url = bronze_root(clean_path.rstrip("/"))
     else:
         bucket_name = str(b).removeprefix("s3://")
-        bucket_url = f"s3://{bucket_name}/bronze"
+        bucket_url = f"s3://{bronze_root(bucket_name)}"
 
     return filesystem_factory(
         bucket_url=bucket_url,

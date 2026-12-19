@@ -51,11 +51,13 @@ cat > "${TRINO_ETC_DIR}/log.properties" <<EOF
 io.trino=INFO
 EOF
 
-cat > "${TRINO_ETC_DIR}/catalog/${ICEBERG_CATALOG_NAME}.properties" <<EOF
+render_catalog() {
+local name="$1" warehouse="$2"
+cat > "${TRINO_ETC_DIR}/catalog/${name}.properties" <<EOF
 connector.name=iceberg
 iceberg.catalog.type=rest
 iceberg.rest-catalog.uri=${ICEBERG_CATALOG_URI}
-iceberg.rest-catalog.warehouse=${ICEBERG_WAREHOUSE}
+iceberg.rest-catalog.warehouse=${warehouse}
 iceberg.rest-catalog.security=NONE
 iceberg.register-table-procedure.enabled=true
 fs.native-s3.enabled=true
@@ -65,6 +67,18 @@ s3.region=${OBJECT_STORAGE_REGION}
 s3.aws-access-key=${OBJECT_STORAGE_ACCESS_KEY}
 s3.aws-secret-key=${OBJECT_STORAGE_SECRET_KEY}
 EOF
+
+}
+if [[ "${LAYERED_STORAGE:-false}" == true ]]; then
+    if [[ "${SILVER_BUCKET:-silver}" != silver || "${GOLD_BUCKET:-gold}" != gold ]]; then
+        echo "Layered storage requires silver and gold buckets" >&2
+        exit 2
+    fi
+    render_catalog silver "s3://silver"
+    render_catalog gold "s3://gold"
+else
+    render_catalog "$ICEBERG_CATALOG_NAME" "$ICEBERG_WAREHOUSE"
+fi
 
 if [ "${TRINO_RENDER_ONLY:-false}" = "true" ]; then
   exit 0
