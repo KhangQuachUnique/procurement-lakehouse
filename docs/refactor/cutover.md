@@ -8,7 +8,7 @@
 - [Dashboard 19](http://127.0.0.1:8088/superset/dashboard/19/) dùng Superset, 6 tab, 51 biểu đồ và thẻ cho 50 chỉ tiêu. [Bản 18](http://127.0.0.1:8088/superset/dashboard/18/) vẫn dùng được để đối chiếu trên cùng bốn snapshot. Khi cần quay lại giao diện cũ, mở bản 18. Việc này không đổi release dữ liệu.
 - [SeaweedFS Filer](http://127.0.0.1:8888/buckets/) chỉ mở trên loopback. Filer cho phép ghi, đổi tên và xóa. Chỉ dùng để xem dữ liệu. Vào `bronze/vneps/` hoặc `bronze/nso/`. File vật lý có thể thuộc commit cũ. Tra `bronze_meta.partitions.current_commit_id` trong PostgreSQL để xác định commit hiện hành.
 - [Dagster](http://127.0.0.1:3000) chạy bằng systemd user, đã bật khởi động và xác minh Linger=yes. Máy cần bật, có mạng và Docker. Cả 6 daemon báo healthy. Spark local[3], Java 21, JAR cài sẵn.
-- [Compose](../../compose.yaml) mặc định quản lý storage, metadata, trino-green, app-postgres và superset. app-postgres giữ tài khoản, metadata Superset. Các dịch vụ cũ object-storage và trino đã dừng. BI cũ dùng kết nối này có thể không truy vấn được.
+- [Compose](../../compose.yaml) mặc định quản lý storage, metadata, trino-green, app-postgres và superset. app-postgres giữ tài khoản, metadata Superset. Đã gỡ object-storage cũ và giữ trino cũ ở trạng thái dừng. BI cũ dùng kết nối này có thể không truy vấn được.
 - S3 tại 127.0.0.1:38333, bucket bronze, silver, gold. Catalog REST 38181. Trino 38085. PostgreSQL 35432, DB procurement_green, schema bronze_meta, silver_spark_meta và gold_spark_meta. Dùng .env cục bộ. Giữ các volume external có tiền tố procurement-r5-shadow vì chúng đang được sử dụng chính thức.
 - Không khởi động hai stack dùng cùng volume. Không chạy lại prepare hoặc bootstrap khi vận hành hằng ngày. Không xóa data/r6, data/cutover, data/r5-final, volume hay snapshot.
 
@@ -44,7 +44,7 @@ infra/live/run.sh run
 bash infra/r6/bi.sh verify
 ```
 
-Khi cần tạm ngừng, dừng lịch và đợi run đang thực hiện kết thúc trước khi dừng service. Nếu cần mở lại BI cũ, dùng `docker compose -f compose.legacy.yaml --env-file data/cutover/legacy.env start object-storage trino`. Nếu lỗi ở việc chuyển volume, dùng `bash infra/live/switch.sh previous` sau khi đã dừng writer và kiểm backup. Lệnh chuyển các container giữ volume về dự án trước, không đảo các commit. Kiểm lại Trino, mạng và dashboard. Giữ writer cũ tắt cho đến khi đối soát mọi commit phát sinh, kể cả project 05/11. Không ghi đè metadata bằng bản dump cũ. Không chạy superset-init cũ để khôi phục dashboard.
+Khi cần tạm ngừng, dừng lịch và đợi run đang thực hiện kết thúc trước khi dừng service. Nếu lỗi ở việc chuyển volume, dùng `bash infra/live/switch.sh previous` sau khi đã dừng writer và kiểm backup. Lệnh chuyển các container giữ volume về dự án trước, không đảo các commit. Kiểm lại Trino, mạng và dashboard. Giữ writer cũ tắt cho đến khi đối soát mọi commit phát sinh, kể cả project 05/11. Không ghi đè metadata bằng bản dump cũ. Không chạy superset-init cũ để khôi phục dashboard.
 
 ## Kiểm tra sau cập nhật giao diện và Dagster ngày 19/12
 
@@ -69,3 +69,19 @@ Kiểm 1.771 ngày, còn 17 cặp nguồn và ngày thiếu commit trong khoản
 [CLI](../operations-and-guides/02-cli-reference-and-workflows.md) và [Dagster](../operations-and-guides/03-dagster-orchestration-manual.md) dùng chung job. Bỏ graph hai tầng cũ, các sensor watcher không còn đăng ký và UI riêng 8090. Kiểm tra commit đầu vào dùng chung `gold/control/coverage.py`. Giữ các công cụ replay tách biệt, bản sao lưu và volume hiện tại.
 
 Đã kiểm tra lại sau thay đổi với 35 asset, ba lịch RUNNING, job verify thành công, dry-run sáu nguồn, ba bucket trên Filer và 69 thành phần dashboard 21. Các mốc triển khai trước đó được giữ ở trên để đối chiếu.
+
+
+## Thu hồi kho cũ ngày 20/12/2026
+
+Đã gỡ container đã dừng và volume `procurement-lakehouse_object-storage-data`. Giữ `procurement-r5-shadow_warehouse` và `procurement-r5-shadow_metadata` vì đây là hai volume đang phục vụ. `switch.sh previous` chỉ chuyển quyền quản lý hai volume đó. Không thể mở lại kho trước cutover bằng lệnh start.
+
+Bản sao logic nằm tại `data/archive/20261220/` trên cùng ổ với hệ thống. Cần sao chép ra ổ riêng cùng các đường dẫn được liệt kê trong `verified.json` để phòng mất ổ. Không đưa dữ liệu hoặc thông tin kết nối vào Git.
+
+1. Kiểm SHA-256 theo `verified.json` từ thư mục gốc. Đối chiếu 122.896 đường dẫn và kích thước trong `legacy_inventory.json`.
+2. Trong kho cách ly, phục hồi 7.960 file từ các ZIP theo năm theo ánh xạ `bronze-existing.json`. Đọc 5.701 file từ `legacy-bronze-gap.zip` và các object còn lại từ sáu ZIP legacy khác. Kiểm từng checksum theo `legacy-bronze-verified.json` hoặc `sha256.json` trong ZIP. Giữ nguyên tên bucket và key, bỏ qua file chỉ mục.
+3. Dùng `legacy-catalog.json` để đối chiếu lại 57 bảng và một view cùng vị trí metadata. Kiểm manifest Bronze với DB cũ trước khi nối Trino. Không ghi đè DB đang chạy. Đây là bản sao object và catalog. Chưa diễn tập dựng lại toàn bộ dịch vụ cũ.
+4. Bảy ZIP shadow có chỉ mục riêng trong `archive.json`. Xem [phạm vi kiểm tra](gold_star_shadow.md). Giữ `data/r6/r5_baseline.json` cho lệnh compare.
+
+**PASS** cho run `80ca9e17-c776-4b64-8768-a495fd27dabd` trên Spark Local, kiểm tra release sau khi gỡ volume, so sánh hai chiều 196 dòng, khôi phục bốn bảng tổng hợp từ ZIP và kiểm tra 69 biểu đồ của Dashboard 21. Gold mới `v4_647fce416fcf4906ba8ced508d2a2972` chưa chuyển sang BI. Superset vẫn đọc `v4_ed770794eeb24010a48eed4537ec53a9`.
+
+**BLOCKED** cho K3s vì DiskPressure. Silver đã chạy trên worker cùng máy nhưng Gold bị gián đoạn. Kiểm dung lượng thực của Btrfs và trạng thái node trước khi thử lại. Không chạy backfill khi thiếu chỗ cho Spark ghi tạm.

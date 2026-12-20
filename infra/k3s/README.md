@@ -1,6 +1,23 @@
-> **Tài liệu cụm thử nghiệm.** Máy vận hành hiện dùng Spark local và [CLI ba bucket](../../docs/operations-and-guides/02-cli-reference-and-workflows.md). Không trỏ worker thử nghiệm vào kho đang phục vụ.
+# Spark Standalone trên K3s cho pipeline hiện hành
 
-# Hướng Dẫn Triển Khai Cụm K3s + Apache Spark 4.0 Multi-Node
+Job Dagster `sync_silver_gold` đọc `PIPELINE_K3S_HOST` cho từng lớp. Đặt biến này bằng IPv4 của máy chạy Dagster kiêm Spark master và worker. Chỉ bật trên máy tin cậy. Driver kiểm tra địa chỉ có trên máy và Spark Master UI cổng 8080. Spark Standalone dùng cổng 7077.
+
+SeaweedFS và Iceberg REST chỉ lắng nghe ở loopback. Vì thế chỉ chạy trên cụm rảnh với đúng một worker ALIVE cùng máy, dùng hostNetwork, còn ít nhất 2 core và 1800 MiB. Không đưa thêm worker khác vào cụm trong lúc job đang chạy. Không dùng cấu hình này cho nhiều máy. Để chạy nhiều máy cần giới hạn kết nối qua mạng riêng, cấu hình endpoint kho cho từng executor và thử lại trên dữ liệu cách ly.
+
+Khi không đạt điều kiện lúc khởi tạo hoặc thiếu gói Python, dùng `SPARK_MASTER=local[2]`. Khi job đã bắt đầu xử lý, lỗi làm dừng job để tránh tự chạy lại một phần đã ghi. Xem dòng `PIPELINE_SPARK` và application ID trong log. Bỏ giá trị `PIPELINE_K3S_HOST` và nạp lại dịch vụ Dagster để quay về local.
+
+## Đóng gói Python cho executor
+
+Worker mặc định có Python 3.10. Chạy từ gốc repo để đóng gói cùng phiên bản với driver. Spark phân phối gói theo từng ứng dụng. Không sửa Python hệ thống hay image của cụm.
+
+```bash
+version=$(.venv/bin/python -c 'import platform;print(platform.python_version())')
+minor=$(.venv/bin/python -c 'import sys;print(f"{sys.version_info.major}{sys.version_info.minor}")')
+uv python install --no-bin --install-dir "$PWD/data/k3s/runtime" "$version"
+tar -C "data/k3s/runtime/cpython-$version-linux-x86_64-gnu" -czf "data/k3s/python$minor.tar.gz" .
+```
+
+## Manifest cụm thử nghiệm nhiều máy
 
 File manifest [`spark-cluster.yaml`](./spark-cluster.yaml) triển khai cụm **Apache Spark 4.0 Standalone** trên K3s với thiết kế tối giản, không hardcode IP:
 

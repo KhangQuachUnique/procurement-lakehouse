@@ -137,35 +137,41 @@ def bootstrap(cfg, engine):
 
 
 def compare(engine):
+    """Compare live aggregates with the frozen R5 projection, including duplicate counts."""
+    from collections import Counter
+    from hashlib import sha256
+
     from procurement.gold.control.releases import GoldReleaseStore
+    from procurement.orchestration.layered import record
     from tests.validation.gold_o01_shadow import trino_query
 
     old = json.loads(Path("docs/refactor/runtime/r5_final.json").read_text())
+    payload = (ROOT / "r5_baseline.json").read_bytes()
+    if sha256(payload).hexdigest() != "bc6db62cf4576466234472c4342fc79e2885308c01864a6754139ac1f689be6e":
+        raise ValueError("R5 baseline checksum mismatch")
+    baseline = json.loads(payload)
     current = GoldReleaseStore(engine).active("mart")
     if not current:
         raise ValueError("Missing serving release")
     results = {}
-    for name in old["checks"]["rows"]:
-        a = current.trino_relation("gold", "mart", name)
-        ref = old["releases"]["shadow_v4_ytd"]["snapshots"][f"shadow_v4_ytd.{name}"]
-        b = f"gold.shadow_v4_ytd.{name} FOR VERSION AS OF {ref}"
+    for name, size in old["checks"]["rows"].items():
+        item = baseline[name]
+        if item["snapshot"] != old["releases"]["shadow_v4_ytd"]["snapshots"][f"shadow_v4_ytd.{name}"]:
+            raise ValueError("R5 snapshot mismatch")
+        table = current.trino_relation("gold", "mart", name)
         columns = trino_query("http://127.0.0.1:38085", f"SHOW COLUMNS FROM gold.mart.{name}")
-        cols = ", ".join(
-            '"' + str(row[0]) + '"'
-            for row in columns
-            if row[0] not in ("release_id", "nso_release_id")
-        )
-        rows = trino_query(
-            "http://127.0.0.1:38085",
-            f"""SELECT (SELECT count(*) FROM {a}),
-            (SELECT count(*) FROM (SELECT {cols} FROM {a} EXCEPT ALL SELECT {cols} FROM {b})),
-            (SELECT count(*) FROM (SELECT {cols} FROM {b} EXCEPT ALL SELECT {cols} FROM {a}))""",
-        )
-        results[name] = rows[0]
-        print(name, rows[0])
-    (ROOT / "compare.json").write_text(json.dumps({"release": current.run_id, "results": results}))
+        fields = [r[0] for r in columns if r[0] not in ("release_id", "nso_release_id")]
+        if fields != item["columns"] or len(item["rows"]) != size:
+            raise ValueError(f"R5 contract mismatch for {name}")
+        cols = ", ".join(f'"{col}"' for col in fields)
+        rows = trino_query("http://127.0.0.1:38085", f"SELECT {cols} FROM {table}")
+        actual = Counter(map(tuple, rows))
+        expected = Counter(map(tuple, item["rows"]))
+        results[name] = [len(rows), (actual - expected).total(), (expected - actual).total()]
+        print(name, results[name])
     if any(results[n] != [size, 0, 0] for n, size in old["checks"]["rows"].items()):
         raise ValueError("Investigate before routing BI")
+    record(ROOT, "compare", {"release": current.run_id, "results": results})
 
 
 def backup(cfg, engine):

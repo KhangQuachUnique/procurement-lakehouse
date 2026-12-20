@@ -2,6 +2,16 @@
 
 Bản thử nghiệm `gold.shadow_star_v1` đọc snapshot Silver VNEPS và bản NSO của release `v4_ed770794eeb24010a48eed4537ec53a9`. Cửa sổ báo cáo từ 01/01/2023 đến 31/10/2026. NSO dừng ở năm 2025. Bốn bảng `gold.mart.v4_*` vẫn phục vụ Dashboard 21.
 
+## Dọn kho ngày 20/12/2026
+
+Đã gỡ toàn bộ namespace thử nghiệm khỏi SeaweedFS sau khi lưu riêng 1.500 object (4,82 GiB). Còn lại Bronze `nso`, `vneps`, Silver `nso`, `vneps` và Gold `mart`. Tên Docker volume `procurement-r5-shadow_warehouse` và `procurement-r5-shadow_metadata` là tên lịch sử của **production đang hoạt động**. Không xóa volume theo chuỗi tên.
+
+Đối chiếu `$all_entries` và `$all_manifests` của 32 bảng production trước khi gỡ. Không có tham chiếu đường dẫn shadow. Superset không dùng nguồn shadow. CLI `compare` đã khớp 196 dòng trước và sau khi gỡ, dùng mốc cố định `data/r6/r5_baseline.json` kèm kiểm tra SHA-256. Mốc này không đại diện các kỳ mới.
+
+Các ZIP tại `data/archive/20261220/` chứa toàn bộ file gốc theo bucket và đường dẫn, cùng `archive.json` ghi checksum SHA-256 từng file và metadata catalog. Mỗi ZIP đã được đọc lại để kiểm tra. Chưa diễn tập khôi phục các ZIP này. Bản lưu cùng ổ không bảo vệ trước mất ổ. Khi cần phục hồi thí nghiệm, dùng môi trường riêng với cùng tên bucket, kiểm checksum, khôi phục đúng đường dẫn, đăng ký lại metadata theo `metadata-location` và kiểm tra pin trước khi chạy. Không khôi phục đè lên production.
+
+Các bước bootstrap và chạy lại trên shadow bên dưới là lịch sử. Code location thử nghiệm cần dựng lại kho riêng trước khi chạy. Để kiểm tra bản hiện hành dùng `infra/live/run.sh verify` và `PYTHONPATH=src:. .venv/bin/python infra/live/verify_star.py`.
+
 ## Production từ 19/12/2026
 
 **PASS** Job `sync_silver_gold` đã chuyển sang `gold.mart`. Dagster chạy Silver → 5 fact và dim_geography → 4 bảng tổng hợp → bundle. Trino phục vụ thêm dim_date, dim_sector, dim_procurement_method và vw_bidder_cohort qua view. Các phần về shadow dưới đây lưu bằng chứng trước chuyển đổi.

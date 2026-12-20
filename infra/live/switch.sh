@@ -20,7 +20,7 @@ case "${1:?expected live or previous}" in
         prior start db storage trino
         for i in {1..45}; do curl -fsS http://127.0.0.1:38085/v1/info >/dev/null 2>&1 && break; sleep 2; done
         bash infra/r6/link.sh
-        docker compose -f compose.legacy.yaml --env-file data/cutover/legacy.env start object-storage trino
+        # The pre-cutover store was retired. Only transfer ownership of the live volumes.
         ;;
     *) exit 2 ;;
 esac

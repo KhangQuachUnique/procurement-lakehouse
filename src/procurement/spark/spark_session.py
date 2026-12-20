@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 from pyspark.sql import SparkSession
 
@@ -16,11 +17,17 @@ def build_spark_session(
     *,
     local_unit_test: bool = False,
     layers: LayerBuckets | None = None,
+    python_archive: Path | None = None,
 ) -> SparkSession:
     """Create a SparkSession for either full S3A+Iceberg execution or lightweight local unit tests."""
     if settings.java_home:
         os.environ["JAVA_HOME"] = settings.java_home
-    if settings.spark_master.startswith("spark://"):
+    if python_archive:
+        if not settings.spark_driver_host:
+            raise ValueError("An explicit driver host is required for the K3s Python archive")
+        os.environ["PYSPARK_PYTHON"] = "./runtime/bin/python3"
+        os.environ["SPARK_LOCAL_IP"] = settings.spark_driver_host
+    elif settings.spark_master.startswith("spark://"):
         os.environ["PYSPARK_PYTHON"] = "python3"
     else:
         os.environ["PYSPARK_PYTHON"] = sys.executable
@@ -37,6 +44,10 @@ def build_spark_session(
         .config("spark.ui.enabled", "false")
     )
 
+    if python_archive:
+        builder = builder.config(
+            "spark.archives", python_archive.resolve().as_uri() + "#runtime"
+        ).config("spark.cores.max", "2")
     is_cluster_mode = settings.spark_master.startswith("spark://")
     if not local_unit_test:
         if is_cluster_mode:

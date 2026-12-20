@@ -39,9 +39,8 @@ from procurement.silver.control import (
 from procurement.silver.control.release import publish, read_manifest
 from procurement.silver.resources.registry import CONTRACTOR_RESULT_V2_SHADOW, SPARK_RESOURCES
 from procurement.silver.runner import _create_pg_engine, _run_one_batch
+from procurement.spark.colocated import pipeline_session
 from procurement.spark.config import SparkSilverSettings
-from procurement.spark.spark_session import build_spark_session
-from procurement.storage.layers import LayerBuckets
 
 FIRST = date(2022, 1, 1)
 SPECS = {**SPARK_RESOURCES, "contractor_result": CONTRACTOR_RESULT_V2_SHADOW}
@@ -120,7 +119,14 @@ def execute(layer, release=None):
         with engine.begin() as conn:
             if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(hashtext('layered/vneps'))")):
                 raise RuntimeError("Another layered writer is active")
-            spark = build_spark_session(cfg, layers=LayerBuckets())
+            spark = pipeline_session(cfg)
+            print(
+                "PIPELINE_SPARK",
+                layer,
+                spark.sparkContext.master,
+                spark.sparkContext.applicationId,
+                flush=True,
+            )
             spark.sparkContext.setLogLevel("ERROR")
             try:
                 if layer == "silver":

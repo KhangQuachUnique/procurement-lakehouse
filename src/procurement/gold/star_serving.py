@@ -54,7 +54,10 @@ def prepare(spark, root, g, snapshots, *, live=False):
         table = f"gold.{namespace}.{name}"
         if prior["dependencies"].get(name) == keys[name]:
             continue
+        print("Rebuilding", table, flush=True)
         frame = build(spark, name, snapshots, g, archive=root / "nso")
+        if name == "fact_award":
+            frame = frame.localCheckpoint(eager=True, storageLevel=StorageLevel.DISK_ONLY)
         if frame.isEmpty():
             raise ValueError(f"Empty refresh refused for {name}")
         branch = "star_" + uuid4().hex
@@ -101,10 +104,24 @@ def reductions(spark, root, g, snapshots, refs, namespace):
     key = stage_key("awards", snapshots, "silver.vneps", YTD)
     cache = root / "cache" / key / "awards"
     if (cache / "_SUCCESS").is_file():
-        coverage = spark.read.parquet(str(cache))
+        if spark.sparkContext.master.startswith("spark://"):
+            # Only the driver has this local cache. Transfer the small annual projection.
+            import pyarrow.parquet as pq
+
+            rows = pq.read_table(cache, columns=[*KEYS, "results", "publication_days"])
+            if not 0 < rows.num_rows <= 37 * len(YEARS):
+                raise ValueError("Invalid annual coverage size")
+            coverage = spark.createDataFrame(
+                rows.to_pylist(),
+                "release_id string, as_of date, observation_year int, geography_key string, results long, publication_days long",
+            )
+        else:
+            coverage = spark.read.parquet(str(cache))
     else:
-        coverage = annual_awards(result_population(spark, snapshots, g)).withColumn(
-            "release_id", F.lit(key)
+        coverage = stage(
+            annual_awards(result_population(spark, snapshots, g))
+            .select(*KEYS, "results", "publication_days")
+            .withColumn("release_id", F.lit(key))
         )
 
     if [tuple(r) for r in coverage.select("release_id", "as_of").distinct().collect()] != [

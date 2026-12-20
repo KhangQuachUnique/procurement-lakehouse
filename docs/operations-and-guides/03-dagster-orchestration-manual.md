@@ -8,7 +8,7 @@
 | opening_daily | bid_opening_watcher_job | 09:00 |
 | layered_daily | sync_silver_gold | 10:00 |
 
-`verify_release` kiểm tra con trỏ release. Job đối soát `verify_star_dashboard` nằm trong code location riêng `procurement.orchestration.star`, ngoài đồ thị production. Luồng chính `sync_silver_gold` tính fact theo các đầu vào thay đổi, xác minh và tổng hợp ra bốn bảng dashboard. Xem [sơ đồ và khôi phục](../refactor/gold_star_shadow.md). Không có sensor tự cào lặp. Ba lịch độc lập nên cần kiểm tra trạng thái Bronze và watcher khi một lịch thất bại.
+`verify_release` kiểm tra con trỏ release. Job đối soát `verify_star_dashboard` nằm trong code location riêng `procurement.orchestration.star`, ngoài đồ thị production, cần kho thử nghiệm riêng sau khi dọn shadow. Luồng chính `sync_silver_gold` tính fact theo các đầu vào thay đổi, xác minh và tổng hợp ra bốn bảng dashboard. Xem [sơ đồ và khôi phục](../refactor/gold_star_shadow.md). Không có sensor tự cào lặp. Ba lịch độc lập nên cần kiểm tra trạng thái Bronze và watcher khi một lịch thất bại.
 
 ## Đọc lineage
 
