@@ -4,7 +4,7 @@ Job Dagster `sync_silver_gold` đọc `PIPELINE_K3S_HOST` cho từng lớp. Đ�
 
 SeaweedFS và Iceberg REST chỉ lắng nghe ở loopback. Vì thế chỉ chạy trên cụm rảnh với đúng một worker ALIVE cùng máy, dùng hostNetwork, còn ít nhất 2 core và 1800 MiB. Không đưa thêm worker khác vào cụm trong lúc job đang chạy. Không dùng cấu hình này cho nhiều máy. Để chạy nhiều máy cần giới hạn kết nối qua mạng riêng, cấu hình endpoint kho cho từng executor và thử lại trên dữ liệu cách ly.
 
-Khi không đạt điều kiện lúc khởi tạo hoặc thiếu gói Python, dùng `SPARK_MASTER=local[2]`. Khi job đã bắt đầu xử lý, lỗi làm dừng job để tránh tự chạy lại một phần đã ghi. Xem dòng `PIPELINE_SPARK` và application ID trong log. Bỏ giá trị `PIPELINE_K3S_HOST` và nạp lại dịch vụ Dagster để quay về local.
+Khi không đạt điều kiện lúc khởi tạo hoặc thiếu gói Python, dùng `SPARK_MASTER=local[2]`. Khi job đã bắt đầu xử lý, lỗi làm dừng job để tránh tự chạy lại một phần đã ghi. Xem dòng `PIPELINE_SPARK` và application ID trong log. Nếu tiến trình cha chưa có biến này, worker mới đọc riêng `PIPELINE_K3S_HOST` trong `.env` ở gốc repo. Biến môi trường có ưu tiên cao hơn. Chạy `PIPELINE_K3S_HOST= infra/live/run.sh run` để dùng local một lần. Để quay về local lâu dài, bỏ giá trị trong `.env` và nạp lại Dagster khi không có job đang chạy.
 
 ## Đóng gói Python cho executor
 

@@ -8,6 +8,8 @@ from ipaddress import IPv4Address
 from pathlib import Path
 from urllib.request import ProxyHandler, build_opener
 
+from dotenv import dotenv_values
+
 from procurement.spark.spark_session import build_spark_session
 from procurement.storage.layers import LayerBuckets
 
@@ -24,9 +26,18 @@ def available(state, host):
     )
 
 
+def pipeline_host():
+    # Long-lived Dagster parents may predate the opt-in. An explicit empty
+    # environment value still disables K3s for a single run.
+    if "PIPELINE_K3S_HOST" in os.environ:
+        return os.environ["PIPELINE_K3S_HOST"]
+    path = Path(__file__).resolve().parents[3] / ".env"
+    return dotenv_values(path, interpolate=False).get("PIPELINE_K3S_HOST")
+
+
 def pipeline_session(cfg):
     """Choose a backend before starting Spark. Never retry a partially written job."""
-    host = os.getenv("PIPELINE_K3S_HOST")
+    host = pipeline_host()
     archive = (
         Path(os.environ["V4_RELEASE_DIR"]).parent
         / "k3s"

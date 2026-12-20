@@ -8,6 +8,16 @@ HOST = "100.64.0.1"
 WORKER = {"host": HOST, "state": "ALIVE", "memoryfree": 1800, "coresfree": 2}
 
 
+def test_dagster_parent_predating_opt_in_and_explicit_local(monkeypatch, tmp_path):
+    monkeypatch.setattr(colocated, "__file__", str(tmp_path / "src/procurement/spark/colocated.py"))
+    monkeypatch.delenv("PIPELINE_K3S_HOST", raising=False)
+    assert colocated.pipeline_host() is None
+    (tmp_path / ".env").write_text(f"PIPELINE_K3S_HOST={HOST}\n")
+    assert colocated.pipeline_host() == HOST
+    monkeypatch.setenv("PIPELINE_K3S_HOST", "")
+    assert colocated.pipeline_host() == ""
+
+
 @pytest.mark.parametrize(
     ("workers", "active", "expected"),
     [

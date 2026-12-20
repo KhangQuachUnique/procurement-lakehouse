@@ -84,4 +84,4 @@ Bản sao logic nằm tại `data/archive/20261220/` trên cùng ổ với hệ 
 
 **PASS** cho run `80ca9e17-c776-4b64-8768-a495fd27dabd` trên Spark Local, kiểm tra release sau khi gỡ volume, so sánh hai chiều 196 dòng, khôi phục bốn bảng tổng hợp từ ZIP và kiểm tra 69 biểu đồ của Dashboard 21. Gold mới `v4_647fce416fcf4906ba8ced508d2a2972` chưa chuyển sang BI. Superset vẫn đọc `v4_ed770794eeb24010a48eed4537ec53a9`.
 
-**BLOCKED** cho K3s vì DiskPressure. Silver đã chạy trên worker cùng máy nhưng Gold bị gián đoạn. Kiểm dung lượng thực của Btrfs và trạng thái node trước khi thử lại. Không chạy backfill khi thiếu chỗ cho Spark ghi tạm.
+**PASS** cho lượt chạy lại trên K3s sau khi hết DiskPressure. Run `ecbba1fd-016e-4e13-a32a-43227ba8261a` dùng Spark Standalone cùng máy cho Silver và Gold. Giữ nguyên release, đối chiếu đủ 196 dòng. Đã bật ưu tiên K3s, dự phòng local theo [hướng dẫn](../../infra/k3s/README.md). Chưa kiểm chứng full rebuild trên K3s. Không chạy backfill khi thiếu chỗ cho Spark ghi tạm.
