@@ -1,0 +1,25 @@
+# Cụm Spark tạm cho benchmark. Mỗi worker 6 nhân, 3 GB, xem worker.yaml.
+apiVersion: v1
+kind: Namespace
+metadata: {name: spark-bench}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: master, namespace: spark-bench}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: master}}
+  template:
+    metadata: {labels: {app: master}}
+    spec:
+      hostNetwork: true
+      enableServiceLinks: false
+      nodeSelector: {kubernetes.io/hostname: MASTER_NODE}
+      containers:
+        - name: master
+          image: apache/spark:4.0.0-python3
+          command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.master.Master, --host, MASTER_IP, --port, "7177", --webui-port, "8180"]
+          env: [{name: SPARK_NO_DAEMONIZE, value: "true"}, {name: SPARK_DAEMON_MEMORY, value: 512m}]
+---
+WORKERS

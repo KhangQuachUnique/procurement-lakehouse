@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker-NODE, namespace: spark-bench}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: worker-NODE}}
+  template:
+    metadata: {labels: {app: worker-NODE}}
+    spec:
+      hostNetwork: true
+      enableServiceLinks: false
+      nodeSelector: {kubernetes.io/hostname: NODE}
+      containers:
+        - name: worker
+          image: apache/spark:4.0.0-python3
+          command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.worker.Worker, --webui-port, "8181", "spark://MASTER_IP:7177"]
+          env:
+            - {name: SPARK_NO_DAEMONIZE, value: "true"}
+            - {name: SPARK_DAEMON_MEMORY, value: 512m}
+            - {name: SPARK_LOCAL_IP, valueFrom: {fieldRef: {fieldPath: status.hostIP}}}
+            - {name: SPARK_LOCAL_DIRS, value: /var/tmp/spark-scratch}
+            - {name: SPARK_WORKER_CORES, value: "6"}
+            - {name: SPARK_WORKER_MEMORY, value: 3g}
+          volumeMounts: [{name: scratch, mountPath: /var/tmp/spark-scratch}]
+      volumes: [{name: scratch, emptyDir: {}}]
+---
