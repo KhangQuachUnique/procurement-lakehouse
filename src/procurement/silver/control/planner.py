@@ -1,4 +1,4 @@
-"""Unified work planner for Daily Incremental and Monthly Backfill modes."""
+"""Unified work planner for Daily Incremental and Quarterly Backfill modes."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ from procurement.silver.control.receipts import SKIPPED_EMPTY, SilverReceipt
 
 @dataclass(frozen=True)
 class PlannedBatch:
-    """One deterministic Spark processing unit (1 day for daily, 1 month for backfill)."""
+    """One deterministic Spark processing unit (1 day for daily, 1 quarter for backfill)."""
 
     batch_id: str
-    label: str  # e.g. "2025-01" or "2025-01-15"
+    label: str  # e.g. "2025-Q1" or "2025-01-15"
     resource: str
     transform_version: str
     days: tuple[BronzeDayManifest, ...]
@@ -105,7 +105,8 @@ def plan_batches(
 
     grouped: dict[str, list[BronzeDayManifest]] = {}
     for d in pending_days:
-        key = d.source_date.strftime("%Y-%m") if mode == "backfill" else d.source_date.isoformat()
+        day = d.source_date
+        key = f"{day.year}-Q{(day.month + 2) // 3}" if mode == "backfill" else day.isoformat()
         grouped.setdefault(key, []).append(d)
 
     batches = [

@@ -27,6 +27,7 @@ from procurement.silver.common import (
     sha256_key,
 )
 from procurement.silver.common.dedup import with_retained_counts
+from procurement.silver.common.reuse import reuse_parsed
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -108,6 +109,7 @@ def _transform_plan(
         raw_pub_date.alias("_raw_pub_date"),
         clean_text(root.getField("status")).alias("status_raw"),
     )
+    staged = reuse_parsed(staged)
 
     quarantine_df = staged.filter(F.col("_quarantine_reason").isNotNull()).select(
         sha256_key(
@@ -309,6 +311,7 @@ def _transform_package(
         F.col("_p.bidLocation").alias("_bid_locations"),
         F.col("_p.bidpBidLotList").alias("_bid_lots"),
     )
+    staged = reuse_parsed(staged)
 
     quarantine_df = staged.filter(F.col("_quarantine_reason").isNotNull()).select(
         sha256_key(

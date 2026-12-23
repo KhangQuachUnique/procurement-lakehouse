@@ -25,6 +25,7 @@ from procurement.silver.common import (
     sha256_key,
 )
 from procurement.silver.common.dedup import with_retained_counts
+from procurement.silver.common.reuse import reuse_parsed
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -134,6 +135,7 @@ def transform_contractor_result(
         root_curr_conflict.alias("_root_curr_conflict"),
         _rfield("lotResultDTO").alias("_lots"),
     )
+    staged = reuse_parsed(staged)
 
     quarantine_df = dedup_latest(
         staged.filter(F.col("_quarantine_reason").isNotNull()).select(

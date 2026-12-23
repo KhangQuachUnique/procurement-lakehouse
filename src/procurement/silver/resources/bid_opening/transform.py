@@ -31,6 +31,7 @@ from procurement.silver.common import (
     sha256_key,
 )
 from procurement.silver.common.dedup import with_retained_counts
+from procurement.silver.common.reuse import reuse_parsed
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -347,6 +348,10 @@ def transform_bid_opening(bronze_by_table: dict[str, DataFrame]) -> BidOpeningTr
         raw_pub.alias("_raw_pub"),
         clean_text(root.getField("status")).alias("status_raw"),
     )
+    # Chỉ giữ phần của payload mà các bảng con dùng tới.
+    staged = reuse_parsed(
+        staged.withColumn("_phases", _build_phase_entries(F.col("opening_shape"))).drop("_p")
+    )
 
     quarantine_df = dedup_latest(
         staged.filter(F.col("_quarantine_reason").isNotNull()).select(
@@ -440,7 +445,7 @@ def transform_bid_opening(bronze_by_table: dict[str, DataFrame]) -> BidOpeningTr
             "revision_id",
             "source_date",
             "opening_shape",
-            F.explode(_build_phase_entries(F.col("opening_shape"))).alias("_ph"),
+            F.explode(F.col("_phases")).alias("_ph"),
         )
     )
 

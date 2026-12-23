@@ -16,6 +16,7 @@ from procurement.silver.common import (
     sha256_key,
 )
 from procurement.silver.common.dedup import with_retained_counts
+from procurement.silver.common.reuse import reuse_parsed
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -99,6 +100,7 @@ def _transform_contract(df: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame,
         parsed_pub.alias("public_date"),
         raw_pub.alias("published_at_raw"),
     )
+    staged = reuse_parsed(staged)
 
     quarantine_df = staged.filter(F.col("_quarantine_reason").isNotNull()).select(
         sha256_key(
@@ -256,6 +258,7 @@ def _transform_performance(df: DataFrame) -> tuple[DataFrame, DataFrame, DataFra
         raw_pub.alias("published_at_raw"),
         res_status.alias("_resolution_status"),
     )
+    staged = reuse_parsed(staged)
 
     quarantine_df = staged.filter(F.col("_quarantine_reason").isNotNull()).select(
         sha256_key(

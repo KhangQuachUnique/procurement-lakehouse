@@ -137,8 +137,9 @@ def build_spark_session(
         )
         .config("spark.hadoop.fs.s3.connection.ssl.enabled", s3_ssl)
         # Bound columnar batch sizes so wide raw-JSON Parquet rows never spike JVM heap
-        .config("spark.sql.inMemoryColumnarStorage.batchSize", "1000")
-        .config("spark.sql.parquet.columnarReaderBatchSize", "1024")
+        # Có payload Bronze nặng tới 19 MB. Gom ít dòng mỗi lần để không tràn bộ nhớ worker.
+        .config("spark.sql.inMemoryColumnarStorage.batchSize", "100")
+        .config("spark.sql.parquet.columnarReaderBatchSize", "128")
         # Bound Spark UI / SQL execution history so long-lived Drivers never leak heap
         .config("spark.ui.retainedStages", "100")
         .config("spark.sql.ui.retainedExecutions", "50")

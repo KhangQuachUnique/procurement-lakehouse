@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from contextlib import nullcontext
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 from pyspark.sql import types as T
 
+from procurement.silver.common.reuse import reuse_scope
 from procurement.silver.resources.bid_opening import transform_bid_opening
 from procurement.silver.resources.contract_performance import transform_contract_performance
 from procurement.silver.resources.contractor_result import transform_contractor_result
@@ -32,6 +34,13 @@ def spark():
     session = build_spark_session(cfg, local_unit_test=True)
     yield session
     session.stop()
+
+
+@pytest.fixture(autouse=True, params=["direct", "reused"])
+def parsed_reuse(request):
+    """Mọi phép biến đổi phải cho cùng kết quả khi dùng chung bảng đã bóc JSON."""
+    with reuse_scope() if request.param == "reused" else nullcontext():
+        yield
 
 
 def _bronze_df(spark, rows: list[dict]):

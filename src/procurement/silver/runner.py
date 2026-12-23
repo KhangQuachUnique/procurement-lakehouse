@@ -1,4 +1,4 @@
-"""Unified Spark Silver runner for both Daily Incremental and Monthly Backfill."""
+"""Unified Spark Silver runner for both Daily Incremental and Quarterly Backfill."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from procurement.silver.bronze_reader import (
     read_checked_bronze,
     validate_manifests,
 )
+from procurement.silver.common.reuse import reuse_scope
 from procurement.silver.control import (
     PlannedBatch,
     ReceiptStore,
@@ -67,6 +68,7 @@ class BatchRunSummary:
     error: str | None = None
 
 
+@reuse_scope()
 def _run_one_batch(
     spark: SparkSession,
     *,
@@ -381,7 +383,7 @@ def run_spark_silver(
 ) -> dict[str, Any]:
     """Run Silver Spark pipeline for a resource over [start_date, end_date].
 
-    Reuses a single SparkSession across all planned batches (months in backfill, days in daily).
+    Reuses a single SparkSession across all planned batches (quarters in backfill, days in daily).
     """
     cfg = settings or SparkSilverSettings.from_environment(load_dotenv_file=True)
     spec = get_spark_resource(resource)

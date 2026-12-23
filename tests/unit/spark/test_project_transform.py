@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from pyspark.sql import types as T
 
+from procurement.silver.common.reuse import reuse_parsed, reuse_scope
 from procurement.silver.control.manifest import BronzeDayManifest, BronzeFileSpec
 from procurement.silver.control.planner import plan_batches
 from procurement.silver.control.receipts import SilverReceipt
@@ -30,6 +32,13 @@ def spark():
     session = build_spark_session(cfg, local_unit_test=True)
     yield session
     session.stop()
+
+
+@pytest.fixture(autouse=True, params=["direct", "reused"])
+def parsed_reuse(request):
+    """Mọi phép biến đổi phải cho cùng kết quả khi dùng chung bảng đã bóc JSON."""
+    with reuse_scope() if request.param == "reused" else nullcontext():
+        yield
 
 
 def _bronze_df(spark, rows: list[dict]):
@@ -195,10 +204,9 @@ def test_plan_batches_backfill_vs_daily_and_idempotency():
         end_date=date(2025, 2, 1),
         mode="backfill",
     )
-    # 2025-01-01 skipped (already published with c1 & v1); remaining 2 days grouped into 2025-01 & 2025-02
-    assert [b.label for b in batches] == ["2025-01", "2025-02"]
-    assert [d.source_date for d in batches[0].days] == [date(2025, 1, 2)]
-    assert [d.source_date for d in batches[1].days] == [date(2025, 2, 1)]
+    # 2025-01-01 skipped (already published with c1 & v1); remaining 2 days share one quarter
+    assert [b.label for b in batches] == ["2025-Q1"]
+    assert [d.source_date for d in batches[0].days] == [date(2025, 1, 2), date(2025, 2, 1)]
     assert len(missing) == 29  # Jan 3..31 missing in mock manifests
 
     # Inline rule evaluation test
@@ -206,3 +214,17 @@ def test_plan_batches_backfill_vs_daily_and_idempotency():
     assert ok is True
     blocked, _ = evaluate_inline_rules(PROJECT_QUALITY_RULES, {"raw_input_rows": 100, "quarantined_rows": 10})
     assert blocked is False
+
+
+def test_reused_frames_are_released_even_when_the_batch_fails(spark):
+    staged = spark.createDataFrame(
+        [("r1", None, "keep"), (None, "invalid_json", "bad")],
+        "revision_id STRING, _quarantine_reason STRING, _raw_payload STRING",
+    )
+    with pytest.raises(RuntimeError), reuse_scope():
+        kept = reuse_parsed(staged)
+        rows = {r["_quarantine_reason"]: r["_raw_payload"] for r in kept.collect()}
+        assert rows == {None: None, "invalid_json": "bad"}
+        assert kept.is_cached
+        raise RuntimeError
+    assert not kept.is_cached

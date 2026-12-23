@@ -24,6 +24,7 @@ from procurement.silver.common import (
     sha256_key,
 )
 from procurement.silver.common.dedup import with_retained_counts
+from procurement.silver.common.reuse import reuse_parsed
 from procurement.silver.quality import (
     SHARED_DQ_TABLE,
     SHARED_QUARANTINE_TABLE,
@@ -125,6 +126,7 @@ def transform_project(bronze_input: DataFrame | dict[str, DataFrame]) -> Project
         _coalesce_loc("plocation").alias("_plocation_raw"),
         clean_text(_coalesce_dto("status")).alias("status_raw"),
     )
+    staged = reuse_parsed(staged)
 
     # 3. Shared silver_quarantine output
     quarantine_df = dedup_latest(
