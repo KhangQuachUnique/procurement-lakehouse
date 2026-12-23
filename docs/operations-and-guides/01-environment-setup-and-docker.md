@@ -28,6 +28,6 @@ Trên máy đã cấu hình, dùng `docker compose up -d` khi cần khởi độ
 | PostgreSQL procurement_green | 35432 |
 | Trino | 38085 |
 | [Dagster](http://127.0.0.1:3000/) | 3000 |
-| [Superset](http://127.0.0.1:8088/superset/dashboard/21/) | 8088 |
+| [Superset](http://127.0.0.1:8088/superset/dashboard/27/) | 8088 |
 
 Filer có thể ghi, đổi tên và xóa trực tiếp. Chỉ dùng để xem. Thay đổi file từ Filer sẽ bỏ qua quy trình commit của Bronze hoặc Iceberg. Cổng 8888 chỉ bind loopback.

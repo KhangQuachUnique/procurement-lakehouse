@@ -96,3 +96,51 @@ EXTRA_CATEGORICAL_COLOR_SCHEMES = [
         ],
     }
 ]
+
+
+def _stale_competition_save(payload):
+    """Recognize the pre-migration color autosave, not explicit dashboard edits."""
+    import json
+
+    if not isinstance(payload, dict) or set(payload) != {"json_metadata"}:
+        return False
+    try:
+        metadata = json.loads(payload["json_metadata"])
+        filters = {f["id"]: f for f in metadata["native_filter_configuration"]}
+        old = ("cutoff", "begin_month", "nam", "bid_province", "vung", "dia_ban")
+        previous = (*old, "comp_year", "comp_province")
+        savings = (*previous, "profile_year", "saving_province")
+        progress = {"NATIVE_FILTER-xp-progress_" + key for key in ("place", "field")}
+        # Sessions opened before the four-group tab replaced the portrait tab.
+        if progress <= set(filters) and "NATIVE_FILTER-xp-tinh_so_sanh" not in filters:
+            return True
+        if set(filters) == {"NATIVE_FILTER-xp-" + key for key in savings}:
+            return filters["NATIVE_FILTER-xp-saving_province"]["scope"]["rootPath"] == ["TAB-xp-3"]
+        if set(filters) == {"NATIVE_FILTER-xp-" + key for key in (*previous, "profile_year")}:
+            return filters["NATIVE_FILTER-xp-profile_year"]["scope"]["rootPath"] == ["TAB-xp-5"]
+        if set(filters) == {"NATIVE_FILTER-xp-" + key for key in previous}:
+            return all(
+                filters["NATIVE_FILTER-xp-" + key]["scope"]["rootPath"] == ["TAB-xp-2"]
+                for key in ("comp_year", "comp_province")
+            )
+        return set(filters) == {"NATIVE_FILTER-xp-" + key for key in old} and all(
+            "TAB-xp-2" in filters["NATIVE_FILTER-xp-" + key]["scope"]["rootPath"]
+            for key in ("cutoff", "begin_month")
+        )
+    except (TypeError, ValueError, KeyError):
+        return False
+
+
+def FLASK_APP_MUTATOR(app):
+    """Prevent an old tab's unload PUT from rolling back dashboard 27."""
+    from flask import request
+
+    @app.before_request
+    def protect_competition_filters():
+        if (
+            request.method == "PUT"
+            and request.path.rstrip("/") == "/api/v1/dashboard/27"
+            and _stale_competition_save(request.get_json(silent=True))
+        ):
+            return {"message": "Bố cục và bộ lọc đã thay đổi. Vui lòng tải lại trang."}, 409
+        return None
