@@ -33,7 +33,7 @@ def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
             raise ValueError("simulated publication failure")
         if layer == "silver":
             return "silver-pin", dict.fromkeys(layered.SILVER, 123)
-        return "gold-pin", {"mart." + k: 456 for k in layered.GOLD | layered.STAR_KEYS}
+        return "gold-pin", {"mart." + k: 456 for k in layered.GOLD}
 
     monkeypatch.setattr(layered, "execute", execute)
     result = defs.resolve_job_def("sync_silver_gold").execute_in_process(raise_on_error=False)
@@ -47,12 +47,7 @@ def test_sync_orders_layers_and_stops_on_failure(monkeypatch, failure):
         assert not outputs.intersection(layered.GOLD.values())
         assert not outputs if failure == "silver" else outputs == set(layered.SILVER.values())
     else:
-        assert result.output_for_node("build_gold_marts", "dashboard_bundle") == "gold-pin"
-        assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values()) | set(
-            layered.STAR_KEYS.values()
-        ) | {
-            layered.AssetKey(["bi", "superset_bundle"]),
-        }
+        assert outputs == set(layered.SILVER.values()) | set(layered.GOLD.values())
 
 
 def test_filer_is_loopback_only_and_reuses_warehouse():
@@ -97,12 +92,12 @@ def test_production_lineage_only_lists_business_inputs():
     assert not any(p[0].startswith("shadow") for p in paths)
     for name, inputs in (
         ("fact_procurement_plan", layered.PLAN_INPUTS),
-        ("fact_tender_notice", layered.INPUTS),
-        ("fact_bidder_activity", layered.INPUTS),
+        ("fact_tender_notice", (*layered.INPUTS, "plan_revision")),
+        ("fact_bidder_monthly", layered.INPUTS),
         ("fact_award", layered.RESULT_INPUTS),
     ):
-        assert graph.get(layered.STAR_KEYS[name]).parent_keys == {layered.SILVER[i] for i in inputs}
-    assert graph.get(layered.STAR_KEYS["fact_economic_indicator"]).parent_keys == {layered.NSO}
+        assert graph.get(layered.GOLD[name]).parent_keys == {layered.SILVER[i] for i in inputs}
+    assert graph.get(layered.GOLD["fact_economic_indicator"]).parent_keys == {layered.NSO}
 
 
 def test_gold_cannot_reuse_another_runs_silver_release(monkeypatch):

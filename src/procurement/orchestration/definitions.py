@@ -19,7 +19,6 @@ from procurement.common.dates import VIETNAM_TZ
 from procurement.orchestration.bronze import bronze_assets
 from procurement.orchestration.layered import (
     NSO,
-    STAR_VIEWS,
     build_gold_marts,
     daily_dates,
     settings,
@@ -92,7 +91,6 @@ transform = ScheduleDefinition(
 defs = Definitions(
     assets=[
         *bronze_assets,
-        *STAR_VIEWS,
         AssetSpec(["bronze", "nso"], group_name="nso"),
         AssetSpec(NSO, deps=[AssetKey(["bronze", "nso"])], group_name="silver_nso"),
         sync_silver_tables,

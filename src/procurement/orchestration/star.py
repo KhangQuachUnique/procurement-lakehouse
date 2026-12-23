@@ -20,18 +20,55 @@ from sqlalchemy import text
 
 from procurement.bi import superset_dashboard as ui
 from procurement.bi.market_explorer import build_files
+from procurement.gold.annual_v4 import INPUTS, PLAN_INPUTS, RESULT_INPUTS
 from procurement.gold.star_serving import BI, STAR, refresh
-from procurement.orchestration.layered import (
-    LOOKUPS,
-    MARTS,
-    mart_deps,
-    record,
-    settings,
-)
-from procurement.orchestration.layered import STAR_SOURCES as SOURCES
+from procurement.orchestration.layered import NSO, SILVER, record, settings
 from procurement.silver.runner import _create_pg_engine
 from procurement.spark.spark_session import build_spark_session
 from procurement.storage.layers import LayerBuckets
+
+MARTS = ("v4_country_year", "v4_country_month", "v4_province_year", "v4_bidder_cohort")
+
+
+def _inputs(names):
+    return {SILVER[name] for name in names}
+
+
+SOURCES = {
+    "dim_geography": set(),
+    "fact_procurement_plan": _inputs(PLAN_INPUTS),
+    "fact_tender_notice": _inputs(INPUTS),
+    "fact_bidder_activity": _inputs(INPUTS),
+    "fact_award": _inputs(RESULT_INPUTS),
+    "fact_economic_indicator": {NSO},
+}
+LOOKUPS = {
+    "dim_date": set(),
+    "dim_sector": {"fact_award", "fact_tender_notice"},
+    "dim_procurement_method": {"fact_award", "fact_tender_notice"},
+    "vw_bidder_cohort": {"fact_bidder_activity"},
+}
+
+
+def mart_deps(keys):
+    return {
+        "v4_country_year": {keys[k] for k in SOURCES if k != "fact_procurement_plan"} | {NSO},
+        "v4_country_month": {
+            keys[k] for k in SOURCES if k.startswith("fact_") and k != "fact_economic_indicator"
+        },
+        "v4_province_year": {
+            keys[k]
+            for k in (
+                "fact_award",
+                "fact_tender_notice",
+                "fact_economic_indicator",
+                "dim_geography",
+            )
+        }
+        | {NSO},
+        "v4_bidder_cohort": {keys["fact_bidder_activity"]},
+    }
+
 
 KEYS = {k: AssetKey([STAR, k]) for k in SOURCES | LOOKUPS}
 external = [

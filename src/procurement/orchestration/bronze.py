@@ -89,7 +89,7 @@ def build_bronze_asset(definition):
 
         @asset(
             name=name,
-            deps=["bronze_notify_contractor"] if resource_name=="bid_opening" else [],
+            deps=["bronze_notify_contractor"] if resource_name == "bid_opening" else [],
             group_name=asset_group,
             partitions_def=BRONZE_PARTITIONS,
             required_resource_keys={"object_storage"},
@@ -149,7 +149,6 @@ def build_bronze_asset(definition):
 def _execute_bronze_materialize(service, request, resource_name, source_date):
     result = service.materialize_day(request)
 
-
     if result.status != "success":
         yield AssetCheckResult(
             check_name="committed_manifest",
@@ -199,8 +198,4 @@ def _execute_bronze_materialize(service, request, resource_name, source_date):
     )
 
 
-
-bronze_assets = [
-    build_bronze_asset(definition)
-    for definition in RESOURCE_CATALOG
-]
+bronze_assets = [build_bronze_asset(definition) for definition in RESOURCE_CATALOG]

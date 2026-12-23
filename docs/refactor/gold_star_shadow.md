@@ -1,5 +1,7 @@
 # Gold dạng sao trong gold.mart
 
+> Tài liệu lịch sử. Thiết kế đang dùng từ 23/12/2026 ở [14 bảng Gold](gold_tables.md).
+
 Bản thử nghiệm `gold.shadow_star_v1` đọc snapshot Silver VNEPS và bản NSO của release `v4_ed770794eeb24010a48eed4537ec53a9`. Cửa sổ báo cáo từ 01/01/2023 đến 31/10/2026. NSO dừng ở năm 2025. Bốn bảng `gold.mart.v4_*` vẫn phục vụ Dashboard 21.
 
 ## Dọn kho ngày 20/12/2026

@@ -1,5 +1,6 @@
 """Operations for the live checkout. Jobs share their definitions with the Dagster UI."""
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -11,11 +12,9 @@ HELP = """lakehouse <lệnh>    hoặc    infra/live/run.sh <lệnh>
   ingest --help            Nạp Bronze theo nguồn và ngày, hỗ trợ --dry-run
   watch status             Xem trạng thái theo dõi mở thầu
   watch seed|check|both    Chạy job theo dõi mở thầu của Dagster
-  run                      Đồng bộ Silver → Gold và tạo gói Superset
+  run                      Đồng bộ Silver → 14 bảng Gold của dashboard
   verify                   Kiểm tra release, chỉ đọc dữ liệu nghiệp vụ
   dagster <tham số>        Dùng Dagster trong môi trường đang vận hành
-  compare | backup         Đối soát hoặc sao lưu bản Gold
-  activate                 Kích hoạt bản Superset tham chiếu đã kiểm tra
 
 Xem trước backfill
   lakehouse ingest --resource all --start-date 2026-10-01 --end-date 2026-10-31 --dry-run --json
@@ -55,7 +54,8 @@ def run_job(mode, args):
         if not result.success:
             return 1
         if mode == "run":
-            print("RELEASE", result.output_for_node("build_gold_marts", "dashboard_bundle"))
+            root = Path(os.environ["V4_RELEASE_DIR"])
+            print("RELEASE", json.loads((root / "gold_tables.json").read_text())["release"])
     return 0
 
 
@@ -65,7 +65,7 @@ def main(argv=None):
         print(HELP)
         return 0
     mode, *args = args
-    if mode not in {*JOBS, "ingest", "dagster", "compare", "backup", "activate"}:
+    if mode not in {*JOBS, "ingest", "dagster"}:
         raise SystemExit("Lệnh không hợp lệ. Xem lakehouse --help")
     if mode == "watch" and (len(args) != 1 or args[0] not in {"status", "seed", "check", "both"}):
         raise SystemExit("Chọn watch status, seed, check hoặc both")
@@ -90,7 +90,7 @@ def main(argv=None):
 
         print(read_status())
         return 0
-    if mode in ("run", "dagster", "backup", "compare"):
+    if mode in ("run", "dagster"):
         configure_spark()
     if mode == "dagster":
         home = Path(os.environ["DAGSTER_HOME"])
@@ -98,9 +98,7 @@ def main(argv=None):
         os.chdir(home.parent)
         binary = str(Path(sys.executable).with_name("dagster"))
         os.execv(binary, [binary, *args])
-    if mode in JOBS:
-        return run_job(mode, args)
-    os.execv(sys.executable, [sys.executable, "-u", "infra/r6/run.py", mode])
+    return run_job(mode, args)
 
 
 if __name__ == "__main__":

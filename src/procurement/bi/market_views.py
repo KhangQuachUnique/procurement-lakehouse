@@ -2,7 +2,7 @@
 
 from procurement.bi import superset_dashboard as ui
 from procurement.bi.superset_v4 import COHORT, MONTHLY, NATIONAL, PROVINCES
-from procurement.gold.period_v4 import START
+from procurement.gold.period_v4 import FROZEN_START as START
 
 ALL_TIME = "Toàn thời gian · từ " + START.strftime("%Y-%m")
 YTD_MODE = "Lũy kế từ đầu năm"

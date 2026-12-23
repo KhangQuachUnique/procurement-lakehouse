@@ -15,6 +15,6 @@ Từ thư mục gốc, dùng `infra/live/run.sh` hoặc `.venv/bin/lakehouse`. C
 
 ## Phát hành
 
-`compare` và `backup` là bước kiểm soát của đợt chuyển R6. Mốc `data/r6/r5_baseline.json` được xuất từ snapshot R5 trước khi gỡ shadow, bản sao ở `data/archive/20261220/`. Phạm vi so sánh cũ không tự mở rộng sang kỳ mới. `activate` dùng cho dashboard tham chiếu. Để kiểm tra bản phân tích 21, chạy `bash infra/r6/explorer.sh verify`. Xem [quy trình phát hành](../refactor/market_explorer.md).
+`run` tính lại và phát hành 14 bảng Gold cùng lúc, dashboard đọc trực tiếp nên không cần bước công bố riêng. Dùng `verify` để đối chiếu bản đang phục vụ. Các lệnh `compare`, `backup` và `activate` của đợt chuyển R6 đã bỏ. Xem [cách sửa SQL dashboard](../refactor/market_explorer.md#kiểm-tra-và-phát-hành).
 
 Các lệnh `silver` và `gold` cũ đã ngừng đăng ký. Công cụ replay cũ chỉ dành cho môi trường tách biệt. Không chạy seed hay bootstrap hạ tầng như một bước đồng bộ hằng ngày.

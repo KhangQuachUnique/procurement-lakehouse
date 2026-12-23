@@ -4,8 +4,7 @@
 
 ## Đang phục vụ
 
-- [Dashboard phân tích 21](http://127.0.0.1:8088/superset/dashboard/21/) dùng 12 dataset ảo trên cùng bốn snapshot. [Phạm vi, kiểm thử và cách phát hành](market_explorer.md).
-- [Dashboard 19](http://127.0.0.1:8088/superset/dashboard/19/) dùng Superset, 6 tab, 51 biểu đồ và thẻ cho 50 chỉ tiêu. [Bản 18](http://127.0.0.1:8088/superset/dashboard/18/) vẫn dùng được để đối chiếu trên cùng bốn snapshot. Khi cần quay lại giao diện cũ, mở bản 18. Việc này không đổi release dữ liệu.
+- [Dashboard chính 27](http://127.0.0.1:8088/superset/dashboard/27/) đọc trực tiếp [14 bảng Gold](gold_tables.md) từ 23/12/2026. [Cách đọc từng tab](market_explorer.md).
 - [SeaweedFS Filer](http://127.0.0.1:8888/buckets/) chỉ mở trên loopback. Filer cho phép ghi, đổi tên và xóa. Chỉ dùng để xem dữ liệu. Vào `bronze/vneps/` hoặc `bronze/nso/`. File vật lý có thể thuộc commit cũ. Tra `bronze_meta.partitions.current_commit_id` trong PostgreSQL để xác định commit hiện hành.
 - [Dagster](http://127.0.0.1:3000) chạy bằng systemd user, đã bật khởi động và xác minh Linger=yes. Máy cần bật, có mạng và Docker. Cả 6 daemon báo healthy. Spark local[3], Java 21, JAR cài sẵn.
 - [Compose](../../compose.yaml) mặc định quản lý storage, metadata, trino-green, app-postgres và superset. app-postgres giữ tài khoản, metadata Superset. Đã gỡ object-storage cũ và giữ trino cũ ở trạng thái dừng. BI cũ dùng kết nối này có thể không truy vấn được.
@@ -18,9 +17,9 @@
 |---|---|---|
 | 08:00 | bronze_backfill_job | Tối đa ba ngày thiếu cũ nhất trong một tick. Khi bắt kịp, làm mới ba ngày đã đóng, trừ bid_opening được watcher xử lý. Tick thử lên kế hoạch 03–05/11. TBMT chạy trước mở thầu. |
 | 09:00 | bid_opening_watcher_job | Đối chiếu seed rồi kiểm tra tối đa 31 ngày đến hạn mỗi lượt. Không bật sensor gọi liên tục cho 1.422 ngày đang chờ. |
-| 10:00 | sync_silver_gold | Từ commit Bronze đến Silver và Gold, xuất bundle. Chặn thiếu ngày trong phạm vi, bảo toàn dữ liệu Silver khi đầu vào rỗng. |
+| 10:00 | sync_silver_gold | Từ commit Bronze đến Silver và 14 bảng Gold. Chặn thiếu ngày trong phạm vi, bảo toàn dữ liệu Silver khi đầu vào rỗng. |
 
-Đã kiểm định cấu hình run request, trạng thái RUNNING và heartbeat. Các lịch độc lập với giới hạn đồng thời một run. Lịch 08:00 đã qua khi bật. Chưa quan sát trọn chu kỳ 08:00–10:00. Các lần cào mới không tự mở rộng cutoff 31/10/2026. Dashboard tiếp tục ghim pin đã duyệt. Khi KPI thay đổi cần đối chiếu bản tính lại trước khi phát hành bundle mới. Không dùng so sánh R5 làm điều kiện cho một kỳ khác.
+Đã kiểm định cấu hình run request, trạng thái RUNNING và heartbeat. Các lịch độc lập với giới hạn đồng thời một run. Lịch 08:00 đã qua khi bật. Chưa quan sát trọn chu kỳ 08:00–10:00. Các lần cào mới không tự mở rộng cutoff 31/10/2026. Dashboard đọc bản Gold mới nhất đã qua kiểm tra khóa. Không dùng so sánh R5 làm điều kiện cho một kỳ khác.
 
 ## Kiểm chứng và giới hạn
 

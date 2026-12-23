@@ -1,9 +1,11 @@
 """E01/E02. Aggregate independent event populations before attaching NSO observations."""
 
+from datetime import date
+
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from procurement.gold.period_v4 import YTD, period_end
+from procurement.gold.period_v4 import FULL_MONTH, FULL_YEAR, YTD, period_end
 
 KEYS = ("release_id", "as_of", "observation_year", "geography_key")
 
@@ -73,6 +75,13 @@ def annual_comparisons(comparisons: DataFrame, rounds: DataFrame) -> DataFrame:
     )
 
 
+def enough_days(year, days):
+    """Năm đủ phải có kết quả mỗi ngày. Năm hệ thống mới chạy phải đủ mỗi ngày từ tháng đủ đầu tiên."""
+    if year < FULL_YEAR:
+        return days >= (date(year, 12, 31) - FULL_MONTH).days + 1
+    return days == period_end(year).timetuple().tm_yday
+
+
 def annual_economy(
     awards: DataFrame,
     comparisons: DataFrame,
@@ -135,7 +144,7 @@ def annual_economy(
         .collect()
     )
     if {r.observation_year for r in national_rows} != set(years) or any(
-        r.publication_days != period_end(r.observation_year).timetuple().tm_yday
+        not enough_days(r.observation_year, r.publication_days)
         or r.comparable_rounds is None
         or r.known_rounds is None
         for r in national_rows

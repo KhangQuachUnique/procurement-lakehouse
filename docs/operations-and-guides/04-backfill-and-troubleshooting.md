@@ -14,6 +14,6 @@ Bỏ `--dry-run` để nạp ngày thiếu khi không có writer khác. Mặc đ
 
 1. Đối chiếu `bronze_meta.partitions.current_commit_id` với manifest. Filer hiển thị cả file cũ, không cho biết commit đang có hiệu lực.
 2. Khi đủ đầu vào, chạy `infra/live/run.sh run`. Kiểm tra receipt Silver và log Dagster. Refresh rỗng giữ dữ liệu Silver. Khi Silver lỗi, xử lý nguyên nhân rồi chạy lại cùng job.
-3. Chạy `infra/live/run.sh verify` và `bash infra/r6/explorer.sh verify`. Dashboard vẫn ghim snapshot đã duyệt. Xem [phạm vi Gold và phương án quay lại](../refactor/cutover.md) trước khi đổi kỳ hoặc release.
+3. Chạy `infra/live/run.sh verify`. Dashboard đọc trực tiếp bản Gold mới nhất đã phát hành. Xem [phạm vi Gold và phương án quay lại](../refactor/cutover.md) trước khi đổi kỳ hoặc release.
 
 Nếu trạng thái commit chưa chắc chắn, đối soát attempt và lease trước khi thử lại. Không xóa file, snapshot hay bản ghi metadata để ép chạy lại. Không chạy hai stack trên cùng volume.

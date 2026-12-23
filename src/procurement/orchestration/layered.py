@@ -12,7 +12,6 @@ from dagster import (
     AssetKey,
     AssetOut,
     AssetSelection,
-    AssetSpec,
     DataVersion,
     Nothing,
     Output,
@@ -28,8 +27,8 @@ from sqlalchemy.engine import make_url
 
 from procurement.gold.annual_v4 import INPUTS, PLAN_INPUTS, RESULT_INPUTS
 from procurement.gold.control.coverage import check_current
-from procurement.gold.control.releases import GoldReleaseStore
 from procurement.gold.period_v4 import YTD
+from procurement.gold.star_release import ORDER, UPSTREAM, check, refresh
 from procurement.silver.control import (
     ReceiptStore,
     plan_batches,
@@ -135,14 +134,10 @@ def execute(layer, release=None):
                     return sid, read_manifest(engine, "vneps", sid)["snapshots"]
                 if layer != "gold" or not release:
                     raise ValueError("Explicit Silver release required")
-                from procurement.bi.superset_v4 import export_v4
-                from procurement.gold.star_serving import live_refresh
-
                 manifest = read_manifest(engine, "vneps", release)
                 nso = json.loads((root / "nso.json").read_text())["release"]
                 check_current(conn, manifest)
-                bundle = root / "bundles" / f"{release}-{nso}.zip"
-                result, refs = live_refresh(
+                run, refs = refresh(
                     spark,
                     engine,
                     root,
@@ -152,24 +147,7 @@ def execute(layer, release=None):
                     lambda: check_current(conn, manifest, lock=True),
                     record,
                 )
-                tmp = bundle.with_suffix(".tmp")
-                export_v4(tmp, result, "mart", default_year=YTD.year, catalog="gold")
-                tmp.replace(bundle)
-                record(
-                    root,
-                    "gold",
-                    {
-                        "release": result.run_id,
-                        "silver": release,
-                        "nso": nso,
-                        "bundle": bundle.name,
-                        "pins": result.snapshots,
-                    },
-                )
-                return result.run_id, {
-                    **result.snapshots,
-                    **{"mart." + k: v for k, v in refs.items()},
-                }
+                return run, {"mart." + k: v for k, v in refs.items()}
             finally:
                 spark.stop()
     finally:
@@ -204,8 +182,6 @@ def silver_group(name):
 
 
 NSO = AssetKey(["silver", "nso_observation"])
-MARTS = ("v4_country_year", "v4_country_month", "v4_province_year", "v4_bidder_cohort")
-GOLD = {name: AssetKey(["gold", name]) for name in MARTS}
 
 
 @multi_asset(
@@ -238,146 +214,73 @@ def _inputs(names):
     return {SILVER[name] for name in names}
 
 
-STAR_SOURCES = {
+# Nguồn Silver của từng fact. Hai dim đầu là danh mục cố định, các bảng còn lại tính từ Gold.
+GOLD_SOURCES = {
+    "dim_date": set(),
     "dim_geography": set(),
     "fact_procurement_plan": _inputs(PLAN_INPUTS),
-    "fact_tender_notice": _inputs(INPUTS),
-    "fact_bidder_activity": _inputs(INPUTS),
     "fact_award": _inputs(RESULT_INPUTS),
+    "fact_tender_notice": _inputs((*INPUTS, "plan_revision")),
+    "fact_bidder_monthly": _inputs(INPUTS),
     "fact_economic_indicator": {NSO},
 }
-LOOKUPS = {
-    "dim_date": set(),
-    "dim_sector": {"fact_award", "fact_tender_notice"},
-    "dim_procurement_method": {"fact_award", "fact_tender_notice"},
-    "vw_bidder_cohort": {"fact_bidder_activity"},
-}
+GOLD = {name: AssetKey(["gold", name]) for name in ORDER}
 
 
-def mart_deps(keys):
-    return {
-        "v4_country_year": {keys[k] for k in STAR_SOURCES if k != "fact_procurement_plan"} | {NSO},
-        "v4_country_month": {
-            keys[k]
-            for k in STAR_SOURCES
-            if k.startswith("fact_") and k != "fact_economic_indicator"
-        },
-        "v4_province_year": {
-            keys[k]
-            for k in (
-                "fact_award",
-                "fact_tender_notice",
-                "fact_economic_indicator",
-                "dim_geography",
-            )
-        }
-        | {NSO},
-        "v4_bidder_cohort": {keys["fact_bidder_activity"]},
-    }
-
-
-STAR_KEYS = {k: AssetKey(["gold", k]) for k in STAR_SOURCES}
-STAR_VIEWS = [
-    AssetSpec(["gold", k], deps=[STAR_KEYS[n] for n in deps], group_name="gold_views")
-    for k, deps in LOOKUPS.items()
-]
+def gold_group(name):
+    return {"dim": "gold_dimensions", "fact": "gold_facts", "mart": "gold_mart"}[name.split("_")[0]]
 
 
 @multi_asset(
     required_resource_keys={"silver_pin"},
     outs={
-        **{
-            name: AssetOut(
-                key=key,
-                dagster_type=Nothing,
-                group_name="gold_mart"
-                if name in GOLD
-                else "gold_dimensions"
-                if name.startswith("dim_")
-                else "gold_facts",
-            )
-            for name, key in (STAR_KEYS | GOLD).items()
-        },
-        "dashboard_bundle": AssetOut(
-            key=AssetKey(["bi", "superset_bundle"]), group_name="bi", dagster_type=str
-        ),
+        name: AssetOut(key=key, dagster_type=Nothing, group_name=gold_group(name))
+        for name, key in GOLD.items()
     },
     deps=[NSO, *[SILVER[k] for k in sorted(set(INPUTS + PLAN_INPUTS + RESULT_INPUTS))]],
     internal_asset_deps={
-        **STAR_SOURCES,
-        **mart_deps(STAR_KEYS),
-        "dashboard_bundle": set(GOLD.values()),
+        **GOLD_SOURCES,
+        **{name: {GOLD[k] for k in inputs} for name, inputs in UPSTREAM.items()},
     },
 )
 def build_gold_marts(context):
-    """Tính mart theo snapshot đã chốt. Tạo gói Superset, chưa đổi dashboard đang phục vụ."""
+    """Tính 4 dim, 5 fact, 5 mart theo snapshot Silver đã chốt rồi phát hành cùng lúc."""
     silver_release = context.resources.silver_pin.release
     if not silver_release:
         raise ValueError("Run sync_silver_gold to pin Silver before Gold")
-    gid, pins = execute("gold", silver_release)
-    for name in (*STAR_KEYS, *GOLD):
+    release, pins = execute("gold", silver_release)
+    for name in GOLD:
         snapshot = str(pins["mart." + name])
         yield Output(
             None,
             output_name=name,
-            metadata={"snapshot_id": snapshot},
+            metadata={"snapshot_id": snapshot, "release": release},
             data_version=DataVersion(snapshot),
         )
-    yield Output(
-        gid,
-        output_name="dashboard_bundle",
-        metadata={"release": gid},
-        data_version=DataVersion(gid),
-    )
 
 
 transform_job = define_asset_job(
     "sync_silver_gold",
     selection=AssetSelection.assets(sync_silver_tables, build_gold_marts),
     executor_def=in_process_executor,
-    description="Đọc Bronze đã commit → đồng bộ Silver → tính Gold → tạo gói Superset.",
+    description="Đọc Bronze đã commit → đồng bộ Silver → tính 14 bảng Gold mà dashboard đọc trực tiếp.",
 )
 
 
 @op
 def check_release_pins(context):
     root = Path(os.environ["V4_RELEASE_DIR"]).resolve(strict=True)
-    candidate = json.loads((root / "gold.json").read_text())
-    serving = json.loads((root / "serving.json").read_text())
     engine = _create_pg_engine(settings().app_database_url)
     try:
-        active = GoldReleaseStore(engine).active("mart")
-        if (
-            not active
-            or candidate["release"] != active.run_id
-            or candidate["pins"] != active.snapshots
-        ):
-            raise ValueError("Gold release mismatch")
-        from procurement.gold.star_serving import dependencies
-
-        manifest = read_manifest(engine, "vneps", candidate["silver"])
-        star = json.loads((root / "star_live.json").read_text())
-        if (
-            "previous" in star
-            or star["release"] != active.run_id
-            or set(star["inputs"]) != set(STAR_KEYS)
-            or star["dependencies"] != dependencies(manifest["snapshots"], candidate["nso"])
-        ):
-            raise ValueError("Incomplete star publication or stale source pins")
+        doc = check(engine, root)
         with engine.connect() as conn:
-            check_current(conn, manifest)
-        context.add_output_metadata(
-            {
-                "gold": active.run_id,
-                "superset": serving["release"],
-                "same_snapshots": serving["pins"] == active.snapshots,
-            }
-        )
+            check_current(conn, read_manifest(engine, "vneps", doc["silver"]))
+        context.add_output_metadata({"gold": doc["release"], "tables": len(doc["inputs"])})
     finally:
         engine.dispose()
 
 
-@job(description="Chạy tay, chỉ đọc. Đối chiếu Silver, Gold và snapshot của bản Superset.")
+@job(description="Chạy tay, chỉ đọc. Đối chiếu Silver, 14 bảng Gold và bản phát hành đang dùng.")
 def verify_release():
     check_release_pins()
 

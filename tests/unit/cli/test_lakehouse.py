@@ -28,7 +28,7 @@ def test_unsupported_commands_cannot_fall_through_to_writers(args, monkeypatch):
 
 
 @pytest.mark.parametrize("command", ["run", "verify", "watch"])
-def test_uses_same_job_as_dagster(command, monkeypatch):
+def test_uses_same_job_as_dagster(command, monkeypatch, tmp_path, capsys):
     from dagster import DagsterInstance
 
     from procurement.orchestration.definitions import defs
@@ -37,9 +37,12 @@ def test_uses_same_job_as_dagster(command, monkeypatch):
     execute = Mock()
     monkeypatch.setattr(job, "execute_in_process", execute)
     monkeypatch.setattr(DagsterInstance, "get", DagsterInstance.ephemeral)
+    (tmp_path / "gold_tables.json").write_text('{"release": "gold_pin"}')
+    monkeypatch.setenv("V4_RELEASE_DIR", str(tmp_path))
     opts = ["check"] if command == "watch" else []
     assert lakehouse.run_job(command, opts) == 0
     execute.assert_called_once()
+    assert ("RELEASE gold_pin" in capsys.readouterr().out) == (command == "run")
     if command == "watch":
         assert (
             execute.call_args.kwargs["run_config"]["ops"]["run_bid_opening_watcher"]["config"][

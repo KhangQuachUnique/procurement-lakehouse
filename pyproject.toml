@@ -45,6 +45,10 @@ orchestration = [
 ]
 spark = [
     "pyspark==4.0.0",
+    # K-Means của mart_province_cluster.
+    "pandas>=3,<4",
+    "scikit-learn>=1.9,<2",
+    "threadpoolctl>=3.5,<4",
 ]
 
 [tool.dagster]

@@ -76,8 +76,10 @@ def test_table_dependencies_are_scoped():
     assert layered.SOURCES["project_revision"] == {layered.AssetKey("bronze_project")}
     assert len(layered.SOURCES["silver_quarantine"]) == 6
     dep = layered.build_gold_marts.asset_deps
-    assert layered.NSO in dep[layered.GOLD["v4_province_year"]]
-    assert layered.SILVER["plan_revision"] in dep[layered.STAR_KEYS["fact_procurement_plan"]]
-    assert layered.STAR_KEYS["fact_procurement_plan"] in dep[layered.GOLD["v4_country_month"]]
-    assert layered.SILVER["project_revision"] not in dep[layered.GOLD["v4_bidder_cohort"]]
-    assert dep[layered.AssetKey(["bi", "superset_bundle"])] == set(layered.GOLD.values())
+    assert layered.NSO in dep[layered.GOLD["fact_economic_indicator"]]
+    assert layered.SILVER["plan_revision"] in dep[layered.GOLD["fact_procurement_plan"]]
+    assert layered.GOLD["fact_procurement_plan"] in dep[layered.GOLD["mart_national_monthly"]]
+    marts = [name for name in layered.GOLD if name.startswith("mart_")]
+    assert len(layered.GOLD) == 14 and len(marts) == 5
+    # Mart chỉ đọc bảng Gold, không đọc thẳng Silver hay NSO.
+    assert all(dep[layered.GOLD[m]] <= set(layered.GOLD.values()) for m in marts)
