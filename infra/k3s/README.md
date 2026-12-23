@@ -1,10 +1,10 @@
 # Spark Standalone trên K3s cho pipeline hiện hành
 
-Job Dagster `sync_silver_gold` đọc `PIPELINE_K3S_HOST` cho từng lớp. Đặt biến này bằng IPv4 của máy chạy Dagster kiêm Spark master và worker. Chỉ bật trên máy tin cậy. Driver kiểm tra địa chỉ có trên máy và Spark Master UI cổng 8080. Spark Standalone dùng cổng 7077.
+Job Dagster `sync_silver_gold` luôn chạy Spark trên K3s, không còn chế độ local dự phòng. Biến `PIPELINE_K3S_HOST` là IPv4 của máy chạy Dagster kiêm Spark master và worker. Driver kiểm tra địa chỉ có trên máy và đọc trạng thái Spark Master qua cổng 8080. Spark Standalone dùng cổng 7077. Chỉ bật trên máy tin cậy.
 
-SeaweedFS và Iceberg REST chỉ lắng nghe ở loopback. Vì thế chỉ chạy trên cụm rảnh với đúng một worker ALIVE cùng máy, dùng hostNetwork, còn ít nhất 2 core và 1800 MiB. Không đưa thêm worker khác vào cụm trong lúc job đang chạy. Không dùng cấu hình này cho nhiều máy. Để chạy nhiều máy cần giới hạn kết nối qua mạng riêng, cấu hình endpoint kho cho từng executor và thử lại trên dữ liệu cách ly.
+SeaweedFS và Iceberg REST chỉ lắng nghe ở loopback, nên cụm phải có đúng một worker ALIVE nằm cùng máy. Manifest giữ worker trên node control-plane bằng `nodeSelector`. Mỗi job dùng 6 nhân và 3 GB, driver 3 GB. Các node khác vẫn ở trong cụm K3s nhưng không chạy Spark. Để chạy nhiều máy cần mở kho qua mạng riêng, như [benchmark](../../docs/refactor/k3s_benchmark.md) đã làm trên kho tách biệt.
 
-Khi không đạt điều kiện lúc khởi tạo hoặc thiếu gói Python, dùng `SPARK_MASTER=local[2]`. Khi job đã bắt đầu xử lý, lỗi làm dừng job để tránh tự chạy lại một phần đã ghi. Xem dòng `PIPELINE_SPARK` và application ID trong log. Nếu tiến trình cha chưa có biến này, worker mới đọc riêng `PIPELINE_K3S_HOST` trong `.env` ở gốc repo. Biến môi trường có ưu tiên cao hơn. Chạy `PIPELINE_K3S_HOST= infra/live/run.sh run` để dùng local một lần. Để quay về local lâu dài, bỏ giá trị trong `.env` và nạp lại Dagster khi không có job đang chạy.
+Nếu cụm chưa sẵn sàng, job đợi tối đa 120 giây rồi dừng với thông báo `Spark on K3s is not ready` kèm lý do. Dashboard vẫn dùng bản Gold trước đó. Khi cụm hoạt động lại, chạy `infra/live/run.sh run`. Xem dòng `PIPELINE_SPARK` và application ID trong log để biết job đã chạy ở đâu. Test tự động vẫn dùng Spark local.
 
 ## Đóng gói Python cho executor
 
@@ -21,7 +21,7 @@ tar -C "data/k3s/runtime/cpython-$version-linux-x86_64-gnu" -czf "data/k3s/pytho
 
 File manifest [`spark-cluster.yaml`](./spark-cluster.yaml) triển khai cụm **Apache Spark 4.0 Standalone** trên K3s với thiết kế tối giản, không hardcode IP:
 
-- **`DaemonSet` cho `spark-worker`**: tự động chạy **đúng 1 Spark Worker (`6 cores / 4g RAM`) trên mỗi node K3s** — thêm máy mới là Spark tự nhận thêm worker, không cần `kubectl scale`.
+- **`DaemonSet` cho `spark-worker`**: chạy đúng 1 Spark Worker (`6 cores / 4g RAM`) trên node control-plane nhờ `nodeSelector`. Khi thử nhiều máy trên kho tách biệt, bỏ `nodeSelector` để mỗi node có một worker.
 - **`hostNetwork: true` + `dnsPolicy: ClusterFirstWithHostNet`**: bỏ qua độ trễ NAT/VXLAN khi shuffle, đồng thời vẫn phân giải được DNS nội bộ `spark-master.procurement.svc.cluster.local:7077` (không bao giờ phải hardcode IP Master trong YAML).
 - **`SPARK_LOCAL_IP` tự động từ `status.hostIP`**: mỗi node tự quảng bá đúng IP của giao diện mạng mà K3s đang chạy (LAN hoặc Tailscale).
 

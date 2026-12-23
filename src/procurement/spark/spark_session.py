@@ -47,7 +47,7 @@ def build_spark_session(
     if python_archive:
         builder = builder.config(
             "spark.archives", python_archive.resolve().as_uri() + "#runtime"
-        ).config("spark.cores.max", "2")
+        ).config("spark.cores.max", str(settings.spark_executor_cores))
     is_cluster_mode = settings.spark_master.startswith("spark://")
     if not local_unit_test:
         if is_cluster_mode:

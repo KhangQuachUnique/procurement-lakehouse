@@ -38,7 +38,7 @@ Sau khi cài package, `.venv/bin/lakehouse` và `infra/live/run.sh` gọi cùng 
 - [CLI](docs/operations-and-guides/02-cli-reference-and-workflows.md) · [Dagster](docs/operations-and-guides/03-dagster-orchestration-manual.md) · [Backfill và xử lý lỗi](docs/operations-and-guides/04-backfill-and-troubleshooting.md)
 - [Chuyển hệ thống và khôi phục](docs/refactor/cutover.md) · [Dashboard và phát hành](docs/refactor/market_explorer.md)
 - [Dữ liệu NSO và quy đổi 34 tỉnh](docs/refactor/r4_vn34_2020.md) · [Các quyết định kiến trúc](docs/decisions/)
-- [Kế hoạch refactor và báo cáo lịch sử](docs/refactor/REFACTOR_IMPLEMENTATION_PLAN.md) · [Spark trên K3s và chế độ local](infra/k3s/README.md)
+- [Kế hoạch refactor và báo cáo lịch sử](docs/refactor/REFACTOR_IMPLEMENTATION_PLAN.md) · [Spark trên K3s](infra/k3s/README.md)
 
 ## Giấy phép
 

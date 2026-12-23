@@ -2,7 +2,7 @@
 
 - **Mô hình kiến trúc:** Medallion Lakehouse 3 Tầng ($Bronze \rightarrow Silver \rightarrow Two\text{-}Tier\ Gold$)
 - **Định dạng lưu trữ:** Apache Iceberg 1.10 (Format v2, Write-Audit-Publish) trên SeaweedFS S3
-- **Engine tính toán:** Apache Spark 4.0.0 (chạy cục bộ `local[N]` hoặc phân tán trên K3s Multi-Node)
+- **Engine tính toán:** Apache Spark 4.0.0 (Standalone trên K3s, 1 Worker 6 nhân, 3 GB)
 - **Điều phối:** Dagster (Docker Compose với JVM 21 + PySpark 4.0.0 tích hợp sẵn)
 
 ---

@@ -117,7 +117,7 @@ metadata:
   name: spark-worker
   namespace: procurement
 spec:
-  # Automatically runs exactly 1 Spark Worker on EVERY K3s node (no manual scaling needed).
+  # Storage listens on loopback, so the live pipeline needs its only worker on the Dagster host.
   selector:
     matchLabels:
       app: spark-worker
@@ -126,6 +126,8 @@ spec:
       labels:
         app: spark-worker
     spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: "true"
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       enableServiceLinks: false
